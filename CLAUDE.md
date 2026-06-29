@@ -21,3 +21,7 @@ Spring Boot 4.0.4 Kotlin application. Java 21 required.
 - application: 화면에서 전달받은 데이터나, 전달할 데이터를 처리하는 레이어.
 - controller: API endpoint 레이어
 - domain: 서비스 관련 도메인 로직을 포함하는 레이어
+
+
+**Guide**
+- 코드 작성시 ./docs/backend-convention.md 파일을 참조해서 작성해줘.

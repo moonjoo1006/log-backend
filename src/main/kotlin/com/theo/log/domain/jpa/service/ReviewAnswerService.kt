@@ -13,4 +13,23 @@ class ReviewAnswerService(val reviewAnswerRepository: ReviewAnswerRepository) {
         if (reviewIds.isEmpty()) return emptyList()
         return reviewAnswerRepository.findByReviewIdIn(reviewIds)
     }
+
+    @Transactional(readOnly = true)
+    fun findByReviewId(reviewId: Long): List<ReviewAnswer> {
+        return reviewAnswerRepository.findByReviewId(reviewId)
+    }
+
+    @Transactional
+    fun replaceForReview(reviewId: Long, sequenceToQuestionId: Map<Int, Long>, items: List<AnswerItem>) {
+        reviewAnswerRepository.deleteByReviewId(reviewId)
+        if (items.isEmpty()) return
+        reviewAnswerRepository.saveAll(
+            items.mapIndexed { idx, item ->
+                val questionId = sequenceToQuestionId[idx] ?: error("질문 ID 매핑 오류 (sequence=$idx)")
+                ReviewAnswer(reviewId = reviewId, reviewQuestionId = questionId, answer = item.answer)
+            }
+        )
+    }
+
+    data class AnswerItem(val answer: String)
 }

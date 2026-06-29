@@ -12,6 +12,8 @@ import org.springframework.stereotype.Repository
 @Repository
 interface ReviewCommentRepository : JpaRepository<ReviewComment, Long> {
 
+    fun countByReviewIdAndStatus(reviewId: Long, status: CommentStatus = CommentStatus.ACTIVE): Long
+
     @Query(
         value = "SELECT c FROM ReviewComment c JOIN FETCH c.user WHERE c.reviewId = :reviewId AND c.status = :status",
         countQuery = "SELECT COUNT(c) FROM ReviewComment c WHERE c.reviewId = :reviewId AND c.status = :status",

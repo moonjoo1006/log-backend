@@ -13,4 +13,20 @@ class ReviewQuoteService(val reviewQuoteRepository: ReviewQuoteRepository) {
         if (reviewIds.isEmpty()) return emptyList()
         return reviewQuoteRepository.findByReviewIdIn(reviewIds)
     }
+
+    @Transactional(readOnly = true)
+    fun findByReviewId(reviewId: Long): List<ReviewQuote> {
+        return reviewQuoteRepository.findByReviewIdOrderBySequenceAsc(reviewId)
+    }
+
+    @Transactional
+    fun replaceForReview(reviewId: Long, quotes: List<QuoteItem>) {
+        reviewQuoteRepository.deleteByReviewId(reviewId)
+        if (quotes.isEmpty()) return
+        reviewQuoteRepository.saveAll(
+            quotes.map { ReviewQuote(reviewId = reviewId, quote = it.quote, sequence = it.sequence) }
+        )
+    }
+
+    data class QuoteItem(val quote: String, val sequence: Int)
 }

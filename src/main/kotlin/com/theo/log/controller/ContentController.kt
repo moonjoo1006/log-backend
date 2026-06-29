@@ -2,10 +2,13 @@ package com.theo.log.controller
 
 import com.theo.log.application.ContentApplication
 import com.theo.log.application.ReviewApplication
+import com.theo.log.controller.response.ContentDetailResponse
 import com.theo.log.controller.response.ContentLikeResponse
+import com.theo.log.controller.response.ContentListItemResponse
 import com.theo.log.controller.response.ContentReviewStatusResponse
 import com.theo.log.controller.response.ContentStatsResponse
 import com.theo.log.controller.response.ReviewListItemResponse
+import com.theo.log.domain.common.CategoryType
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -27,6 +30,33 @@ class ContentController(
     val contentApplication: ContentApplication,
     val reviewApplication: ReviewApplication,
 ) {
+
+    @Operation(summary = "콘텐츠 목록 조회", description = "콘텐츠 목록을 ID 내림차순으로 페이지네이션 조회. category, keyword(제목)로 필터 가능")
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "조회 성공"),
+    )
+    @GetMapping
+    fun getContents(
+        @Parameter(description = "카테고리 필터 (BOOK, MOVIE)") @RequestParam(required = false) category: CategoryType?,
+        @Parameter(description = "제목 검색어") @RequestParam(required = false) keyword: String?,
+        @Parameter(description = "페이지 번호 (0부터 시작)") @RequestParam(defaultValue = "0") page: Int,
+        @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") size: Int,
+    ): Page<ContentListItemResponse> {
+        return contentApplication.getContents(category, keyword, page, size)
+    }
+
+    @Operation(summary = "콘텐츠 상세 조회", description = "콘텐츠 기본 정보 + 좋아요 여부 + 통계(평점, 리뷰 수, 좋아요 수)를 한 번에 반환")
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "조회 성공"),
+        ApiResponse(responseCode = "404", description = "존재하지 않는 콘텐츠"),
+    )
+    @GetMapping("/{contentId}")
+    fun getDetail(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+        @Parameter(description = "유저 ID") @RequestHeader("X-User-Id") userId: Long,
+    ): ContentDetailResponse {
+        return contentApplication.getDetail(userId, contentId)
+    }
 
     @Operation(summary = "콘텐츠 통계 조회", description = "리뷰 수, 좋아요 수, 평균 평점 조회")
     @ApiResponses(
@@ -84,7 +114,8 @@ class ContentController(
         @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
         @Parameter(description = "페이지 번호 (0부터 시작)") @RequestParam(defaultValue = "0") page: Int,
         @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") size: Int,
+        @Parameter(description = "유저 ID (없으면 isLiked=false)") @RequestHeader(value = "X-User-Id", required = false) userId: Long?,
     ): Page<ReviewListItemResponse> {
-        return reviewApplication.getReviews(contentId, page, size)
+        return reviewApplication.getReviews(userId, contentId, page, size)
     }
 }

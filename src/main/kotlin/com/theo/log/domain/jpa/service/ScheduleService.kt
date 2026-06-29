@@ -18,6 +18,11 @@ class ScheduleService(val scheduleRepository: ScheduleRepository) {
     }
 
     @Transactional(readOnly = true)
+    fun findCurrentScheduleByContentId(contentId: Long): Schedule? {
+        return scheduleRepository.findCurrentScheduleByContentId(contentId, now = LocalDateTime.now())
+    }
+
+    @Transactional(readOnly = true)
     fun findSchedules(page: Int, size: Int): Page<Schedule> {
         val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"))
         return scheduleRepository.findAllWithContent(pageable)

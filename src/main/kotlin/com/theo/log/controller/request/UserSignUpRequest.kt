@@ -5,5 +5,5 @@ data class UserSignUpRequest(
     val nickname: String,
     val email: String?,
     val profileImageUrl: String?,
-    val agreedTermsIds: List<Long>,
+    val agreedTermsIds: List<Long> = emptyList(),
 )

@@ -19,6 +19,12 @@ interface ReviewRepository : JpaRepository<Review, Long> {
 
     fun findByUser_IdAndContent_IdAndStatusIn(userId: Long, contentId: Long, statuses: List<ReviewStatus>): Review?
 
+    @Query("SELECT r FROM Review r JOIN FETCH r.content WHERE r.user.id = :userId AND r.status = :status ORDER BY r.id DESC")
+    fun findByUserIdAndStatus(
+        @Param("userId") userId: Long,
+        @Param("status") status: ReviewStatus,
+    ): List<Review>
+
     @Query(
         value = "SELECT r FROM Review r JOIN FETCH r.user WHERE r.content.id = :contentId AND r.status = :status",
         countQuery = "SELECT COUNT(r) FROM Review r WHERE r.content.id = :contentId AND r.status = :status",

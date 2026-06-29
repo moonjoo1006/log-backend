@@ -5,9 +5,7 @@ import com.theo.log.domain.common.ReviewStatus
 import jakarta.persistence.*
 
 @Entity
-@Table(
-    name = "review"
-)
+@Table(name = "review")
 class Review(
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
@@ -19,23 +17,35 @@ class Review(
     val content: Content,
 
     @Column(name = "comment", columnDefinition = "TEXT")
-    val comment: String? = null,
+    var comment: String? = null,
 
     @Column(length = 512)
-    val shortComment: String? = null,
+    var shortComment: String? = null,
 
-    val rating: Byte? = null,
+    var rating: Byte? = null,
 
     @Column(nullable = false)
     val visible: Boolean = true,
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    val status: ReviewStatus = ReviewStatus.PUBLISHED,
+    var status: ReviewStatus = ReviewStatus.DRAFT,
 
 ) : BaseTimeEntity() {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
+
+    fun update(
+        shortComment: String?,
+        rating: Byte?,
+        comment: String?,
+        status: ReviewStatus,
+    ) {
+        this.shortComment = shortComment
+        this.rating = rating
+        this.comment = comment
+        this.status = status
+    }
 }

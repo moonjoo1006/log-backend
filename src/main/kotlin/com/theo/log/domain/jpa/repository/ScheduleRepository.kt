@@ -19,6 +19,13 @@ interface ScheduleRepository : JpaRepository<Schedule, Long> {
         @Param("status") status: ScheduleStatus = ScheduleStatus.ON,
     ): List<Schedule>
 
+    @Query("SELECT s FROM Schedule s JOIN FETCH s.content WHERE s.content.id = :contentId AND s.status = :status AND s.startedAt <= :now AND s.endedAt >= :now")
+    fun findCurrentScheduleByContentId(
+        @Param("contentId") contentId: Long,
+        @Param("now") now: LocalDateTime,
+        @Param("status") status: ScheduleStatus = ScheduleStatus.ON,
+    ): Schedule?
+
     @Query(
         value = "SELECT s FROM Schedule s JOIN FETCH s.content WHERE s.status = :status",
         countQuery = "SELECT COUNT(s) FROM Schedule s WHERE s.status = :status",
