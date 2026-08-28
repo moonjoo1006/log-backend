@@ -4,6 +4,7 @@ import com.theo.log.application.ContentApplication
 import com.theo.log.application.ReviewApplication
 import com.theo.log.controller.response.ContentDetailResponse
 import com.theo.log.controller.response.ContentLikeResponse
+import com.theo.log.controller.response.ContentLikesResponse
 import com.theo.log.controller.response.ContentListItemResponse
 import com.theo.log.controller.response.ContentReviewStatusResponse
 import com.theo.log.controller.response.ContentStatsResponse
@@ -45,7 +46,7 @@ class ContentController(
         return contentApplication.getContents(category, keyword, page, size)
     }
 
-    @Operation(summary = "콘텐츠 상세 조회", description = "콘텐츠 기본 정보 + 좋아요 여부 + 통계(평점, 리뷰 수, 좋아요 수)를 한 번에 반환")
+    @Operation(summary = "콘텐츠 상세 조회", description = "콘텐츠 기본 정보 + 통계(평점, 리뷰 수, 좋아요 수)를 한 번에 반환")
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "조회 성공"),
         ApiResponse(responseCode = "404", description = "존재하지 않는 콘텐츠"),
@@ -53,9 +54,8 @@ class ContentController(
     @GetMapping("/{contentId}")
     fun getDetail(
         @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
-        @Parameter(description = "유저 ID") @RequestHeader("X-User-Id") userId: Long,
     ): ContentDetailResponse {
-        return contentApplication.getDetail(userId, contentId)
+        return contentApplication.getDetail(contentId)
     }
 
     @Operation(summary = "콘텐츠 통계 조회", description = "리뷰 수, 좋아요 수, 평균 평점 조회")
@@ -79,6 +79,18 @@ class ContentController(
         @Parameter(description = "유저 ID") @RequestHeader("X-User-Id") userId: Long,
     ): ContentLikeResponse {
         return contentApplication.toggleLike(userId, contentId)
+    }
+
+    @Operation(summary = "콘텐츠 좋아요 여부 복수 조회", description = "여러 콘텐츠에 대해 해당 유저의 좋아요 여부를 한 번에 조회. 응답 likes는 contentId를 키, 좋아요 여부를 값으로 하는 맵")
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "조회 성공"),
+    )
+    @GetMapping("/likes")
+    fun getLikeStatuses(
+        @Parameter(description = "콘텐츠 ID 목록") @RequestParam contentIds: List<Long>,
+        @Parameter(description = "유저 ID") @RequestHeader("X-User-Id") userId: Long,
+    ): ContentLikesResponse {
+        return contentApplication.getLikeStatuses(userId, contentIds)
     }
 
     @Operation(summary = "콘텐츠 좋아요 여부 조회", description = "해당 유저가 콘텐츠에 좋아요를 눌렀는지 조회")

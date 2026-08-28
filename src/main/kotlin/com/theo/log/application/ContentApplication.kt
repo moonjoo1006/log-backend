@@ -1,23 +1,40 @@
 package com.theo.log.application
 
+import com.theo.log.controller.request.ContentCreateRequest
+import com.theo.log.controller.request.ScheduleStatusUpdateRequest
+import com.theo.log.controller.request.ScheduleUpdateRequest
+import com.theo.log.controller.response.AdminContentDetailResponse
+import com.theo.log.controller.response.AdminContentListItemResponse
+import com.theo.log.controller.response.ContentCreateResponse
 import com.theo.log.controller.response.ContentDetailResponse
 import com.theo.log.controller.response.ContentLikeResponse
+import com.theo.log.controller.response.ContentLikesResponse
 import com.theo.log.controller.response.ContentListItemResponse
 import com.theo.log.controller.response.ContentReviewStatusResponse
 import com.theo.log.controller.response.ContentStatsResponse
+import com.theo.log.controller.response.ScheduleResponse
 import com.theo.log.domain.common.CategoryType
+import com.theo.log.domain.common.SchedulePhase
+import com.theo.log.domain.common.ScheduleStatus
+import com.theo.log.domain.exception.BusinessException
+import com.theo.log.domain.exception.ErrorCode
+import com.theo.log.domain.jpa.entity.Content
+import com.theo.log.domain.jpa.entity.Schedule
 import com.theo.log.domain.jpa.service.ContentLikeService
 import com.theo.log.domain.jpa.service.ContentService
 import com.theo.log.domain.jpa.service.ReviewService
+import com.theo.log.domain.jpa.service.ScheduleService
 import org.springframework.data.domain.Page
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
 
 @Service
 class ContentApplication(
     val contentService: ContentService,
     val reviewService: ReviewService,
     val contentLikeService: ContentLikeService,
+    val scheduleService: ScheduleService,
 ) {
 
     @Transactional(readOnly = true)
@@ -38,8 +55,164 @@ class ContentApplication(
         }
     }
 
+    /** 어드민 콘텐츠 목록. 노출 기간과 진행 상태를 함께 내려주고, 진행중 → 예정 → 종료 → 미예약 순으로 정렬한다. */
     @Transactional(readOnly = true)
-    fun getDetail(userId: Long, contentId: Long): ContentDetailResponse {
+    fun getAdminContents(
+        category: CategoryType?,
+        keyword: String?,
+        page: Int,
+        size: Int,
+    ): Page<AdminContentListItemResponse> {
+        // 정렬과 표시가 어긋나지 않도록 쿼리와 상태 계산에 같은 시각을 쓴다.
+        val now = LocalDateTime.now()
+        return contentService.findAdminContents(category, keyword, now, page, size).map { row ->
+            val content = row[0] as Content
+            val schedule = row[1] as Schedule?
+            AdminContentListItemResponse(
+                id = content.id,
+                categoryType = content.categoryType,
+                title = content.title,
+                coverImageUrl = content.coverImageUrl,
+                author = content.author,
+                publisher = content.publisher,
+                isbn = content.isbn,
+                director = content.director,
+                runtimeMinutes = content.runtimeMinutes,
+                createdAt = content.createdAt,
+                startedAt = schedule?.startedAt,
+                endedAt = schedule?.endedAt,
+                schedulePhase = phaseOf(schedule, now),
+            )
+        }
+    }
+
+    /** 판정 순서는 ContentRepository.findAdminContents 의 ORDER BY CASE 와 같아야 한다. */
+    private fun phaseOf(schedule: Schedule?, now: LocalDateTime): SchedulePhase = when {
+        schedule == null -> SchedulePhase.NONE
+        schedule.status == ScheduleStatus.OFF -> SchedulePhase.SUSPENDED
+        schedule.startedAt.isAfter(now) -> SchedulePhase.UPCOMING
+        schedule.endedAt.isBefore(now) -> SchedulePhase.ENDED
+        else -> SchedulePhase.ONGOING
+    }
+
+    /** 어드민 콘텐츠 상세. 노출 스케줄과 통계를 함께 반환한다. */
+    @Transactional(readOnly = true)
+    fun getAdminDetail(contentId: Long): AdminContentDetailResponse {
+        val content = contentService.getById(contentId)
+        val schedule = scheduleService.findByContentId(contentId)
+        return AdminContentDetailResponse(
+            id = content.id,
+            categoryType = content.categoryType,
+            title = content.title,
+            description = content.description,
+            coverImageUrl = content.coverImageUrl,
+            author = content.author,
+            publisher = content.publisher,
+            isbn = content.isbn,
+            director = content.director,
+            runtimeMinutes = content.runtimeMinutes,
+            createdAt = content.createdAt,
+            startedAt = schedule?.startedAt,
+            endedAt = schedule?.endedAt,
+            memo = schedule?.memo,
+            schedulePhase = phaseOf(schedule, LocalDateTime.now()),
+            reviewCount = reviewService.countByContent(contentId),
+            likeCount = contentLikeService.countByContent(contentId),
+            averageRating = reviewService.averageRatingByContent(contentId),
+        )
+    }
+
+    /** 노출 기간 설정. 스케줄이 없으면 새로 만든다. 다른 노출중 스케줄과 겹치면 409. */
+    @Transactional
+    fun updateSchedule(contentId: Long, request: ScheduleUpdateRequest): ScheduleResponse {
+        if (!request.startedAt.isBefore(request.endedAt)) {
+            throw BusinessException(ErrorCode.INVALID_SCHEDULE_PERIOD)
+        }
+        val content = contentService.getById(contentId)
+        val existing = scheduleService.findByContentId(contentId)
+
+        // 중단된 스케줄의 기간을 바꿀 때도 검사한다. 재개 시점에 겹쳐 있으면 되살릴 수 없기 때문.
+        if (scheduleService.existsOverlapped(request.startedAt, request.endedAt, existing?.id)) {
+            throw BusinessException(ErrorCode.SCHEDULE_OVERLAPPED)
+        }
+
+        val schedule = existing?.also { it.updatePeriod(request.startedAt, request.endedAt, request.memo) }
+            ?: scheduleService.create(
+                Schedule(
+                    content = content,
+                    startedAt = request.startedAt,
+                    endedAt = request.endedAt,
+                    memo = request.memo,
+                )
+            )
+        return scheduleResponseOf(schedule)
+    }
+
+    /** 노출 중단(OFF) / 재개(ON). 재개할 때는 중단된 사이에 다른 책이 그 기간을 가져갔을 수 있어 다시 검사한다. */
+    @Transactional
+    fun updateScheduleStatus(contentId: Long, request: ScheduleStatusUpdateRequest): ScheduleResponse {
+        val schedule = scheduleService.findByContentId(contentId)
+            ?: throw BusinessException(ErrorCode.SCHEDULE_NOT_FOUND)
+
+        if (request.status == ScheduleStatus.ON &&
+            scheduleService.existsOverlapped(schedule.startedAt, schedule.endedAt, schedule.id)
+        ) {
+            throw BusinessException(ErrorCode.SCHEDULE_OVERLAPPED)
+        }
+
+        schedule.changeStatus(request.status)
+        return scheduleResponseOf(schedule)
+    }
+
+    private fun scheduleResponseOf(schedule: Schedule) = ScheduleResponse(
+        scheduleId = schedule.id,
+        startedAt = schedule.startedAt,
+        endedAt = schedule.endedAt,
+        memo = schedule.memo,
+        schedulePhase = phaseOf(schedule, LocalDateTime.now()),
+    )
+
+    /** 어드민 콘텐츠 등록. 노출 스케줄을 함께 만든다. ISBN 중복이거나 기간이 겹치면 409. */
+    @Transactional
+    fun createContent(request: ContentCreateRequest): ContentCreateResponse {
+        if (!request.startedAt.isBefore(request.endedAt)) {
+            throw BusinessException(ErrorCode.INVALID_SCHEDULE_PERIOD)
+        }
+        // Kakao 검색 결과는 ISBN이 없을 때 빈 문자열을 준다. unique 제약이 빈 문자열은 중복으로 보므로 null로 저장한다.
+        val isbn = request.isbn?.takeIf { it.isNotBlank() }
+        if (isbn != null && contentService.existsByIsbn(isbn)) {
+            throw BusinessException(ErrorCode.DUPLICATE_CONTENT)
+        }
+        if (scheduleService.existsOverlapped(request.startedAt, request.endedAt)) {
+            throw BusinessException(ErrorCode.SCHEDULE_OVERLAPPED)
+        }
+
+        val content = contentService.create(
+            Content(
+                categoryType = request.categoryType,
+                title = request.title,
+                description = request.description,
+                coverImageUrl = request.coverImageUrl,
+                author = request.author,
+                publisher = request.publisher,
+                isbn = isbn,
+                director = request.director,
+                runtimeMinutes = request.runtimeMinutes,
+            )
+        )
+        scheduleService.create(
+            Schedule(
+                content = content,
+                startedAt = request.startedAt,
+                endedAt = request.endedAt,
+                memo = request.memo,
+            )
+        )
+        return ContentCreateResponse(id = content.id)
+    }
+
+    @Transactional(readOnly = true)
+    fun getDetail(contentId: Long): ContentDetailResponse {
         val content = contentService.getById(contentId)
         return ContentDetailResponse(
             id = content.id,
@@ -52,8 +225,7 @@ class ContentApplication(
             isbn = content.isbn,
             director = content.director,
             runtimeMinutes = content.runtimeMinutes,
-            liked = contentLikeService.isLiked(userId, contentId),
-            reviewCount = reviewService.countByContent(contentId),
+            reviewCount = reviewService.countVisibleByContent(contentId),
             likeCount = contentLikeService.countByContent(contentId),
             averageRating = reviewService.averageRatingByContent(contentId),
         )
@@ -61,7 +233,7 @@ class ContentApplication(
 
     fun getStats(contentId: Long): ContentStatsResponse {
         return ContentStatsResponse(
-            reviewCount = reviewService.countByContent(contentId),
+            reviewCount = reviewService.countVisibleByContent(contentId),
             likeCount = contentLikeService.countByContent(contentId),
             averageRating = reviewService.averageRatingByContent(contentId),
         )
@@ -79,6 +251,13 @@ class ContentApplication(
         return ContentLikeResponse(
             liked = contentLikeService.isLiked(userId, contentId),
             likeCount = contentLikeService.countByContent(contentId),
+        )
+    }
+
+    fun getLikeStatuses(userId: Long, contentIds: List<Long>): ContentLikesResponse {
+        val likedContentIds = contentLikeService.getLikedContentIds(userId, contentIds)
+        return ContentLikesResponse(
+            likes = contentIds.associateWith { likedContentIds.contains(it) },
         )
     }
 

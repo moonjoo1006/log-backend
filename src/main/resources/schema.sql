@@ -55,7 +55,9 @@ CREATE TABLE IF NOT EXISTS review
     status        VARCHAR(16) NOT NULL DEFAULT 'PUBLISHED',
     created_at    DATETIME(6) NOT NULL,
     updated_at    DATETIME(6) NOT NULL,
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    KEY idx_review_user_status (user_id, status),
+    KEY idx_review_content_status (content_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS review_question
@@ -66,7 +68,8 @@ CREATE TABLE IF NOT EXISTS review_question
     sequence   INT          NOT NULL DEFAULT 0,
     created_at DATETIME(6)  NOT NULL,
     updated_at DATETIME(6)  NOT NULL,
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    KEY idx_review_question_review (review_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS review_answer
@@ -77,7 +80,8 @@ CREATE TABLE IF NOT EXISTS review_answer
     answer             TEXT        NOT NULL,
     created_at         DATETIME(6) NOT NULL,
     updated_at         DATETIME(6) NOT NULL,
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    KEY idx_review_answer_review (review_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS review_quote
@@ -85,10 +89,11 @@ CREATE TABLE IF NOT EXISTS review_quote
     id         BIGINT      NOT NULL AUTO_INCREMENT,
     review_id  BIGINT      NOT NULL,
     quote      TEXT        NOT NULL,
-    sequence   INT         NOT NULL DEFAULT 0,
+    reason     TEXT        NULL,
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    KEY idx_review_quote_review (review_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS content_like
@@ -137,7 +142,8 @@ CREATE TABLE IF NOT EXISTS review_comment
     status     VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    KEY idx_review_comment_review_status (review_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS review_comment_like
@@ -159,5 +165,27 @@ CREATE TABLE IF NOT EXISTS review_like
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
     PRIMARY KEY (id),
-    UNIQUE KEY uq_review_like (user_id, review_id)
+    UNIQUE KEY uq_review_like (user_id, review_id),
+    -- uq_review_like는 선두가 user_id라 review_id 단독 집계(좋아요 수)에서 못 탄다
+    KEY idx_review_like_review (review_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS report
+(
+    id           BIGINT       NOT NULL AUTO_INCREMENT,
+    reporter_id  BIGINT       NOT NULL,
+    target_type  VARCHAR(16)  NOT NULL,
+    target_id    BIGINT       NOT NULL,
+    reason       VARCHAR(32)  NOT NULL,
+    status       VARCHAR(16)  NOT NULL DEFAULT 'PENDING',
+    processed_by BIGINT       NULL,
+    processed_at DATETIME(6)  NULL,
+    process_memo VARCHAR(500) NULL,
+    created_at   DATETIME(6)  NOT NULL,
+    updated_at   DATETIME(6)  NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_report_reporter_target (reporter_id, target_type, target_id),
+    -- uq_report_reporter_target은 선두가 reporter_id라 대상 기준 조회에서 못 탄다
+    KEY idx_report_target (target_type, target_id),
+    KEY idx_report_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

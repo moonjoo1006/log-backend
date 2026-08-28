@@ -10,7 +10,7 @@ class User(
     @Column(nullable = false, unique = true)
     val appUserId: Long,
 
-    @Column(nullable = false, unique = true, length = 32)
+    @Column(nullable = false, length = 32)
     var nickname: String,
 
     @Enumerated(EnumType.STRING)
@@ -34,5 +34,11 @@ class User(
         this.email = email
         this.profileImageUrl = profileImageUrl
         this.status = UserStatus.JOIN
+    }
+
+    /** null인 항목은 기존 값을 유지한다. */
+    fun updateProfile(nickname: String?, profileImageUrl: String?) {
+        nickname?.let { this.nickname = it }
+        profileImageUrl?.let { this.profileImageUrl = it }
     }
 }

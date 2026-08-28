@@ -41,3 +41,6 @@ out/
 
 ### .cluade
 ./.claude
+
+### 로컬 설정 (API 키·DB 접속정보 포함 — 커밋 금지)
+src/main/resources/application-local.yaml

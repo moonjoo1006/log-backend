@@ -1,0 +1,125 @@
+package com.theo.log.controller.admin
+
+import com.theo.log.application.ContentApplication
+import com.theo.log.controller.request.ContentCreateRequest
+import com.theo.log.controller.request.ScheduleStatusUpdateRequest
+import com.theo.log.controller.request.ScheduleUpdateRequest
+import com.theo.log.controller.response.AdminContentDetailResponse
+import com.theo.log.controller.response.AdminContentListItemResponse
+import com.theo.log.controller.response.ContentCreateResponse
+import com.theo.log.controller.response.ScheduleResponse
+import com.theo.log.domain.common.CategoryType
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.responses.ApiResponses
+import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
+import org.springframework.data.domain.Page
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+
+@Tag(name = "Admin - Content", description = "어드민 콘텐츠 API")
+@RestController
+@RequestMapping("/admin/contents")
+class AdminContentController(
+    val contentApplication: ContentApplication,
+) {
+
+    @Operation(
+        summary = "콘텐츠 목록 조회 (어드민)",
+        description = "노출 기간과 진행 상태를 함께 반환한다. 오늘 기준 진행중 → 예정 → 종료 → 미예약 순으로 정렬되며, " +
+            "같은 상태 안에서는 시작일 내림차순이다. category, keyword(제목)로 필터 가능.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "조회 성공"),
+    )
+    @GetMapping
+    fun getContents(
+        @Parameter(description = "카테고리 필터 (BOOK, MOVIE)") @RequestParam(required = false) category: CategoryType?,
+        @Parameter(description = "제목 검색어") @RequestParam(required = false) keyword: String?,
+        @Parameter(description = "페이지 번호 (0부터 시작)") @RequestParam(defaultValue = "0") page: Int,
+        @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") size: Int,
+    ): Page<AdminContentListItemResponse> {
+        return contentApplication.getAdminContents(category, keyword, page, size)
+    }
+
+    @Operation(
+        summary = "콘텐츠 등록",
+        description = "책/영화를 콘텐츠로 등록하고 노출 스케줄을 함께 생성한다. " +
+            "ISBN이 이미 등록되어 있거나 요청 기간이 기존 스케줄과 겹치면 409를 반환한다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "201", description = "등록 성공"),
+        ApiResponse(responseCode = "400", description = "종료일이 시작일보다 앞섬"),
+        ApiResponse(responseCode = "409", description = "이미 등록된 ISBN 또는 기간이 겹치는 스케줄 존재"),
+    )
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    fun create(
+        @Valid @RequestBody request: ContentCreateRequest,
+    ): ContentCreateResponse {
+        return contentApplication.createContent(request)
+    }
+
+    @Operation(
+        summary = "콘텐츠 상세 조회 (어드민)",
+        description = "콘텐츠 정보와 노출 스케줄(기간·메모·진행 상태), 통계를 함께 반환한다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "조회 성공"),
+        ApiResponse(responseCode = "404", description = "존재하지 않는 콘텐츠"),
+    )
+    @GetMapping("/{contentId}")
+    fun getDetail(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+    ): AdminContentDetailResponse {
+        return contentApplication.getAdminDetail(contentId)
+    }
+
+    @Operation(
+        summary = "노출 기간 설정",
+        description = "노출 기간을 수정한다. 스케줄이 없는 콘텐츠면 새로 만든다. " +
+            "다른 노출중 스케줄과 기간이 겹치면 409를 반환한다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "설정 성공"),
+        ApiResponse(responseCode = "400", description = "종료일이 시작일보다 앞섬"),
+        ApiResponse(responseCode = "404", description = "존재하지 않는 콘텐츠"),
+        ApiResponse(responseCode = "409", description = "기간이 겹치는 스케줄 존재"),
+    )
+    @PutMapping("/{contentId}/schedule")
+    fun updateSchedule(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+        @Valid @RequestBody request: ScheduleUpdateRequest,
+    ): ScheduleResponse {
+        return contentApplication.updateSchedule(contentId, request)
+    }
+
+    @Operation(
+        summary = "노출 중단 / 재개",
+        description = "status=OFF 면 노출을 중단하고, ON 이면 재개한다. " +
+            "재개할 때는 중단된 사이에 다른 콘텐츠가 같은 기간을 가져갔을 수 있어 겹침을 다시 검사한다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "변경 성공"),
+        ApiResponse(responseCode = "404", description = "노출 기간이 지정되지 않은 콘텐츠"),
+        ApiResponse(responseCode = "409", description = "재개하려는 기간이 다른 스케줄과 겹침"),
+    )
+    @PatchMapping("/{contentId}/schedule/status")
+    fun updateScheduleStatus(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+        @Valid @RequestBody request: ScheduleStatusUpdateRequest,
+    ): ScheduleResponse {
+        return contentApplication.updateScheduleStatus(contentId, request)
+    }
+}

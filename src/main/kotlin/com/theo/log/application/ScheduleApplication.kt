@@ -45,7 +45,7 @@ class ScheduleApplication(
                 startedAt = schedule.startedAt,
                 endedAt = schedule.endedAt,
                 likeCount = contentLikeService.countByContent(contentId),
-                reviewCount = reviewService.countByContent(contentId),
+                reviewCount = reviewService.countVisibleByContent(contentId),
                 averageRating = reviewService.averageRatingByContent(contentId),
             )
         }

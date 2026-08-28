@@ -1,11 +1,13 @@
 package com.theo.log.application
 
 import com.theo.log.controller.request.UserSignUpRequest
+import com.theo.log.controller.request.UserUpdateRequest
 import com.theo.log.controller.response.UserCheckResponse
+import com.theo.log.controller.response.UserInfoResponse
 import com.theo.log.controller.response.UserSignUpResponse
 import com.theo.log.domain.common.UserStatus
-import com.theo.log.domain.exception.DuplicateUserException
-import com.theo.log.domain.exception.RequiredTermsNotAgreedException
+import com.theo.log.domain.exception.BusinessException
+import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.TermsAgreement
 import com.theo.log.domain.jpa.entity.User
 import com.theo.log.domain.jpa.service.TermsAgreementService
@@ -23,12 +25,12 @@ class UserApplication(
 
     @Transactional
     fun signUp(request: UserSignUpRequest): UserSignUpResponse {
-        validateRequiredTermsAgreed(request.agreedTermsIds)
+        validateRequiredTermsAgreed(request.agreedTermsIds.orEmpty())
 
         val existingUser = userService.findByAppUserId(request.appUserId)
 
         val user = when (existingUser?.status) {
-            UserStatus.JOIN -> throw DuplicateUserException()
+            UserStatus.JOIN -> throw BusinessException(ErrorCode.DUPLICATE_USER)
             UserStatus.WITHDRAW -> {
                 existingUser.reJoin(
                     nickname = request.nickname,
@@ -49,7 +51,7 @@ class UserApplication(
         }
 
         termsAgreementService.saveAll(
-            request.agreedTermsIds.map { termsId ->
+            request.agreedTermsIds.orEmpty().map { termsId ->
                 TermsAgreement(
                     userId = user.id,
                     termsId = termsId,
@@ -70,8 +72,35 @@ class UserApplication(
             .filter { it.required }
             .map { it.id }
         if (!agreedTermsIds.containsAll(requiredTermsIds)) {
-            throw RequiredTermsNotAgreedException()
+            throw BusinessException(ErrorCode.REQUIRED_TERMS_NOT_AGREED)
         }
+    }
+
+    @Transactional(readOnly = true)
+    fun getMe(userId: Long): UserInfoResponse {
+        val user = userService.getById(userId)
+        return UserInfoResponse(
+            id = user.id,
+            appUserId = user.appUserId,
+            nickname = user.nickname,
+            email = user.email,
+            profileImageUrl = user.profileImageUrl,
+            status = user.status,
+        )
+    }
+
+    @Transactional
+    fun updateMe(userId: Long, request: UserUpdateRequest): UserInfoResponse {
+        val user = userService.getById(userId)
+        user.updateProfile(request.nickname, request.profileImageUrl)
+        return UserInfoResponse(
+            id = user.id,
+            appUserId = user.appUserId,
+            nickname = user.nickname,
+            email = user.email,
+            profileImageUrl = user.profileImageUrl,
+            status = user.status,
+        )
     }
 
     @Transactional(readOnly = true)

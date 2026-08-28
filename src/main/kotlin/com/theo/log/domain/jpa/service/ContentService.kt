@@ -8,6 +8,7 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
 
 @Service
 class ContentService(val contentRepository: ContentRepository) {
@@ -18,8 +19,30 @@ class ContentService(val contentRepository: ContentRepository) {
     }
 
     @Transactional(readOnly = true)
+    fun existsByIsbn(isbn: String): Boolean {
+        return contentRepository.existsByIsbn(isbn)
+    }
+
+    @Transactional
+    fun create(content: Content): Content {
+        return contentRepository.save(content)
+    }
+
+    @Transactional(readOnly = true)
     fun findContents(category: CategoryType?, keyword: String?, page: Int, size: Int): Page<Content> {
         val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"))
         return contentRepository.findContents(category, keyword, pageable)
+    }
+
+    /** 어드민 목록. 정렬이 쿼리에 박혀 있어 Pageable 에는 정렬을 주지 않는다. 각 행은 [Content, Schedule?]. */
+    @Transactional(readOnly = true)
+    fun findAdminContents(
+        category: CategoryType?,
+        keyword: String?,
+        now: LocalDateTime,
+        page: Int,
+        size: Int,
+    ): Page<Array<Any?>> {
+        return contentRepository.findAdminContents(category, keyword, now, PageRequest.of(page, size))
     }
 }

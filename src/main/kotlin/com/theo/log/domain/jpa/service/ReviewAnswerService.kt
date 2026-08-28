@@ -31,5 +31,10 @@ class ReviewAnswerService(val reviewAnswerRepository: ReviewAnswerRepository) {
         )
     }
 
+    @Transactional
+    fun deleteByReview(reviewId: Long) {
+        reviewAnswerRepository.deleteByReviewId(reviewId)
+    }
+
     data class AnswerItem(val answer: String)
 }

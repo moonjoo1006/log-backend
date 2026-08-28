@@ -98,9 +98,9 @@ class MockController(
 
         reviewQuoteRepository.saveAll(
             listOf(
-                ReviewQuote(reviewId = reviews[0].id, quote = "역사는 승자의 것이 아니라 이야기하는 자의 것이다.",    sequence = 0),
-                ReviewQuote(reviewId = reviews[2].id, quote = "나는 괜찮다고 말했지만, 아무도 믿지 않았다.",          sequence = 0),
-                ReviewQuote(reviewId = reviews[2].id, quote = "감정이 없다는 건, 아무것도 느끼지 못한다는 게 아니었다.", sequence = 1),
+                ReviewQuote(reviewId = reviews[0].id, quote = "역사는 승자의 것이 아니라 이야기하는 자의 것이다.",    reason = "관점에 따라 역사가 달라진다는 점이 인상 깊었다."),
+                ReviewQuote(reviewId = reviews[2].id, quote = "나는 괜찮다고 말했지만, 아무도 믿지 않았다.",          reason = "겉과 속이 다른 마음을 잘 표현했다."),
+                ReviewQuote(reviewId = reviews[2].id, quote = "감정이 없다는 건, 아무것도 느끼지 못한다는 게 아니었다.", reason = "무감정에 대한 통찰이 새로웠다."),
             )
         )
 

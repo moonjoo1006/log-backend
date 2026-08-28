@@ -11,6 +11,6 @@ data class ReviewCreateRequest(
     val quotes: List<QuoteItem> = emptyList(),                    // 감명깊은 문장
     val questionAnswers: List<QuestionAnswerItem> = emptyList(),  // 질의응답
 ) {
-    data class QuoteItem(val quote: String, val sequence: Int)
+    data class QuoteItem(val quote: String, val reason: String?)  // 문장 + 왜 감명깊었는지
     data class QuestionAnswerItem(val question: String, val answer: String)
 }

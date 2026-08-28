@@ -21,7 +21,7 @@ data class ReviewListItemResponse(
 data class ReviewQuoteItemResponse(
     val id: Long,
     val quote: String,
-    val sequence: Int,
+    val reason: String?,
 )
 
 data class ReviewQuestionItemResponse(

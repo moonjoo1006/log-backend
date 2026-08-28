@@ -26,4 +26,10 @@ class ReviewCommentLikeService(val reviewCommentLikeRepository: ReviewCommentLik
     fun countByComment(commentId: Long): Long {
         return reviewCommentLikeRepository.countByCommentId(commentId)
     }
+
+    @Transactional
+    fun deleteByComments(commentIds: List<Long>) {
+        if (commentIds.isEmpty()) return
+        reviewCommentLikeRepository.deleteByCommentIdIn(commentIds)
+    }
 }

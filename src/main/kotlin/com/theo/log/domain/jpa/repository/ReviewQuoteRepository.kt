@@ -12,7 +12,7 @@ interface ReviewQuoteRepository : JpaRepository<ReviewQuote, Long> {
 
     fun findByReviewIdIn(reviewIds: List<Long>): List<ReviewQuote>
 
-    fun findByReviewIdOrderBySequenceAsc(reviewId: Long): List<ReviewQuote>
+    fun findByReviewIdOrderByIdAsc(reviewId: Long): List<ReviewQuote>
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM ReviewQuote q WHERE q.reviewId = :reviewId")

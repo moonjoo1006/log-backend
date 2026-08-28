@@ -4,15 +4,18 @@ import com.theo.log.domain.common.BaseTimeEntity
 import jakarta.persistence.*
 
 @Entity
-@Table(name = "review_quote")
+@Table(
+    name = "review_quote",
+    indexes = [Index(name = "idx_review_quote_review", columnList = "review_id")],
+)
 class ReviewQuote(
     val reviewId: Long,
 
     @Column(columnDefinition = "TEXT", nullable = false)
     val quote: String,
 
-    @Column(nullable = false)
-    val sequence: Int = 0,
+    @Column(columnDefinition = "TEXT")
+    val reason: String? = null,
 ) : BaseTimeEntity() {
 
     @Id

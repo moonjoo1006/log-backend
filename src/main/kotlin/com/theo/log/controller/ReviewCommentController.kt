@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.data.domain.Page
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -53,6 +54,21 @@ class ReviewCommentController(
         @RequestBody request: ReviewCommentCreateRequest,
     ): ReviewCommentResponse {
         return reviewCommentApplication.createComment(reviewId, userId, request)
+    }
+
+    @Operation(summary = "리뷰 댓글 삭제", description = "댓글 작성자 본인이거나 해당 리뷰의 작성자만 삭제 가능")
+    @ApiResponses(
+        ApiResponse(responseCode = "204", description = "삭제 성공"),
+        ApiResponse(responseCode = "403", description = "삭제 권한 없음"),
+        ApiResponse(responseCode = "404", description = "존재하지 않는 댓글"),
+    )
+    @DeleteMapping("/comments/{commentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteComment(
+        @Parameter(description = "댓글 ID") @PathVariable commentId: Long,
+        @Parameter(description = "유저 ID") @RequestHeader("X-User-Id") userId: Long,
+    ) {
+        reviewCommentApplication.deleteComment(userId, commentId)
     }
 
     @Operation(summary = "댓글 좋아요 선택/취소", description = "좋아요가 없으면 추가, 있으면 취소 (토글)")

@@ -4,7 +4,10 @@ import com.theo.log.domain.common.BaseTimeEntity
 import jakarta.persistence.*
 
 @Entity
-@Table(name = "review_question")
+@Table(
+    name = "review_question",
+    indexes = [Index(name = "idx_review_question_review", columnList = "review_id")],
+)
 class ReviewQuestion(
     val reviewId: Long,
 

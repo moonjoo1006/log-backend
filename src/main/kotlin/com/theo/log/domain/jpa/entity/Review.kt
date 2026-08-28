@@ -5,7 +5,13 @@ import com.theo.log.domain.common.ReviewStatus
 import jakarta.persistence.*
 
 @Entity
-@Table(name = "review")
+@Table(
+    name = "review",
+    indexes = [
+        Index(name = "idx_review_user_status", columnList = "user_id, status"),
+        Index(name = "idx_review_content_status", columnList = "content_id, status"),
+    ],
+)
 class Review(
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
@@ -36,6 +42,11 @@ class Review(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
+
+    /** 조회 쿼리가 PUBLISHED만 통과시키므로 상태를 바꾸면 앱에서 보이지 않는다. */
+    fun changeStatus(status: ReviewStatus) {
+        this.status = status
+    }
 
     fun update(
         shortComment: String?,

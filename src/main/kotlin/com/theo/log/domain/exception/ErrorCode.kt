@@ -1,0 +1,17 @@
+package com.theo.log.domain.exception
+
+import org.springframework.http.HttpStatus
+
+enum class ErrorCode(val status: HttpStatus, val message: String) {
+    DUPLICATE_USER(HttpStatus.CONFLICT, "이미 가입된 유저입니다."),
+    DUPLICATE_CONTENT(HttpStatus.CONFLICT, "이미 등록된 책입니다."),
+    INVALID_SCHEDULE_PERIOD(HttpStatus.BAD_REQUEST, "종료일은 시작일보다 뒤여야 합니다."),
+    SCHEDULE_OVERLAPPED(HttpStatus.CONFLICT, "해당 기간에 이미 등록된 도서가 있습니다."),
+    SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "노출 기간이 지정되지 않은 콘텐츠입니다."),
+    REQUIRED_TERMS_NOT_AGREED(HttpStatus.BAD_REQUEST, "필수 약관에 동의해야 합니다."),
+    REVIEW_ACCESS_DENIED(HttpStatus.FORBIDDEN, "본인의 리뷰만 삭제할 수 있습니다."),
+    COMMENT_ACCESS_DENIED(HttpStatus.FORBIDDEN, "댓글 작성자 또는 리뷰 작성자만 삭제할 수 있습니다."),
+    DUPLICATE_REPORT(HttpStatus.CONFLICT, "이미 신고한 대상입니다."),
+    SELF_REPORT_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "본인이 작성한 글은 신고할 수 없습니다."),
+    RESTORE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "리뷰만 복구할 수 있습니다."),
+}

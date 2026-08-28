@@ -23,6 +23,26 @@ class ScheduleService(val scheduleRepository: ScheduleRepository) {
     }
 
     @Transactional(readOnly = true)
+    fun findByContentId(contentId: Long): Schedule? {
+        return scheduleRepository.findByContentId(contentId)
+    }
+
+    /** excludeScheduleId 는 수정·재개할 때 자기 자신을 겹침 대상에서 빼기 위한 것. */
+    @Transactional(readOnly = true)
+    fun existsOverlapped(
+        startedAt: LocalDateTime,
+        endedAt: LocalDateTime,
+        excludeScheduleId: Long? = null,
+    ): Boolean {
+        return scheduleRepository.existsOverlapped(startedAt, endedAt, excludeScheduleId)
+    }
+
+    @Transactional
+    fun create(schedule: Schedule): Schedule {
+        return scheduleRepository.save(schedule)
+    }
+
+    @Transactional(readOnly = true)
     fun findSchedules(page: Int, size: Int): Page<Schedule> {
         val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"))
         return scheduleRepository.findAllWithContent(pageable)

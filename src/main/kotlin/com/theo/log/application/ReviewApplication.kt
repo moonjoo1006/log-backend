@@ -3,6 +3,7 @@ package com.theo.log.application
 import com.theo.log.controller.request.ReviewCreateRequest
 import com.theo.log.controller.response.DraftReviewResponse
 import com.theo.log.controller.response.MyReviewResponse
+import com.theo.log.controller.response.ReviewDetailResponse
 import com.theo.log.controller.response.ReviewListItemResponse
 import com.theo.log.controller.response.ReviewQuestionItemResponse
 import com.theo.log.controller.response.ReviewQuoteItemResponse
@@ -10,13 +11,19 @@ import com.theo.log.controller.response.ReviewLikeResponse
 import com.theo.log.controller.response.MyContentReviewResponse
 import com.theo.log.controller.response.ReviewSubmitResponse
 import com.theo.log.controller.response.ReviewWritePageResponse
+import com.theo.log.controller.response.UserReviewResponse
+import com.theo.log.domain.common.ReportStatus
+import com.theo.log.domain.common.ReportTargetType
 import com.theo.log.domain.common.ReviewStatus
+import com.theo.log.domain.exception.BusinessException
+import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.Review
 import com.theo.log.domain.jpa.service.ContentService
 import com.theo.log.domain.jpa.service.ReviewAnswerService
 import com.theo.log.domain.jpa.service.ReviewCommentService
 import com.theo.log.domain.jpa.service.ReviewLikeService
 import com.theo.log.domain.jpa.service.ReviewQuestionService
+import com.theo.log.domain.jpa.service.ReportService
 import com.theo.log.domain.jpa.service.ReviewQuoteService
 import com.theo.log.domain.jpa.service.ReviewService
 import com.theo.log.domain.jpa.service.ScheduleService
@@ -36,6 +43,7 @@ class ReviewApplication(
     val reviewCommentService: ReviewCommentService,
     val userService: UserService,
     val contentService: ContentService,
+    val reportService: ReportService,
 ) {
 
     fun getDraftReviews(userId: Long): List<DraftReviewResponse> {
@@ -59,27 +67,16 @@ class ReviewApplication(
     fun getMyReviews(userId: Long): List<MyReviewResponse> {
         val reviews = reviewService.findPublishedByUser(userId)
         val reviewIds = reviews.map { it.id }
-
-        val quotesByReviewId = reviewQuoteService.findByReviewIds(reviewIds).groupBy { it.reviewId }
-        val questionsByReviewId = reviewQuestionService.findByReviewIds(reviewIds).groupBy { it.reviewId }
-        val answersByQuestionId = reviewAnswerService.findByReviewIds(reviewIds).associateBy { it.reviewQuestionId }
+        val quotesByReviewId = buildQuotesByReviewId(reviewIds)
+        val questionsByReviewId = buildQuestionsByReviewId(reviewIds)
+        val likeCountByReviewId = reviewLikeService.countByReviews(reviewIds)
+        val commentCountByReviewId = reviewCommentService.countByReviews(reviewIds)
+        val likedReviewIds = reviewLikeService.findLikedReviewIds(userId, reviewIds)
+        val reportedReviewIds = reportService.findReportedTargetIds(
+            ReportTargetType.REVIEW, ReportStatus.PENDING, reviewIds,
+        )
 
         return reviews.map { review ->
-            val quotes = (quotesByReviewId[review.id] ?: emptyList())
-                .sortedBy { it.sequence }
-                .map { ReviewQuoteItemResponse(id = it.id, quote = it.quote, sequence = it.sequence) }
-
-            val questions = (questionsByReviewId[review.id] ?: emptyList())
-                .sortedBy { it.sequence }
-                .map { q ->
-                    ReviewQuestionItemResponse(
-                        id = q.id,
-                        question = q.question,
-                        sequence = q.sequence,
-                        answer = answersByQuestionId[q.id]?.answer,
-                    )
-                }
-
             MyReviewResponse(
                 reviewId = review.id,
                 contentId = review.content.id,
@@ -88,13 +85,69 @@ class ReviewApplication(
                 contentCoverImageUrl = review.content.coverImageUrl,
                 shortComment = review.shortComment,
                 rating = review.rating,
-                likeCount = reviewLikeService.countByReview(review.id),
-                commentCount = reviewCommentService.countByReview(review.id),
-                quotes = quotes,
-                questions = questions,
+                likeCount = likeCountByReviewId[review.id] ?: 0L,
+                commentCount = commentCountByReviewId[review.id] ?: 0L,
+                isLiked = review.id in likedReviewIds,
+                isReported = review.id in reportedReviewIds,
+                quotes = quotesByReviewId[review.id] ?: emptyList(),
+                questions = questionsByReviewId[review.id] ?: emptyList(),
                 createdAt = review.createdAt,
             )
         }
+    }
+
+    fun getUserReviews(viewerId: Long?, targetUserId: Long): List<UserReviewResponse> {
+        val reviews = reviewService.findVisiblePublishedByUser(targetUserId)
+        val reviewIds = reviews.map { it.id }
+        val quotesByReviewId = buildQuotesByReviewId(reviewIds)
+        val questionsByReviewId = buildQuestionsByReviewId(reviewIds)
+        val likeCountByReviewId = reviewLikeService.countByReviews(reviewIds)
+        val commentCountByReviewId = reviewCommentService.countByReviews(reviewIds)
+        val likedReviewIds = viewerId?.let { reviewLikeService.findLikedReviewIds(it, reviewIds) } ?: emptySet()
+
+        return reviews.map { review ->
+            UserReviewResponse(
+                reviewId = review.id,
+                contentId = review.content.id,
+                contentTitle = review.content.title,
+                contentAuthor = review.content.author,
+                contentCoverImageUrl = review.content.coverImageUrl,
+                shortComment = review.shortComment,
+                rating = review.rating,
+                likeCount = likeCountByReviewId[review.id] ?: 0L,
+                commentCount = commentCountByReviewId[review.id] ?: 0L,
+                isLiked = review.id in likedReviewIds,
+                quotes = quotesByReviewId[review.id] ?: emptyList(),
+                questions = questionsByReviewId[review.id] ?: emptyList(),
+                createdAt = review.createdAt,
+            )
+        }
+    }
+
+    private fun buildQuotesByReviewId(reviewIds: List<Long>): Map<Long, List<ReviewQuoteItemResponse>> {
+        return reviewQuoteService.findByReviewIds(reviewIds)
+            .groupBy { it.reviewId }
+            .mapValues { (_, quotes) ->
+                quotes.sortedBy { it.id }
+                    .map { ReviewQuoteItemResponse(id = it.id, quote = it.quote, reason = it.reason) }
+            }
+    }
+
+    private fun buildQuestionsByReviewId(reviewIds: List<Long>): Map<Long, List<ReviewQuestionItemResponse>> {
+        val answersByQuestionId = reviewAnswerService.findByReviewIds(reviewIds).associateBy { it.reviewQuestionId }
+        return reviewQuestionService.findByReviewIds(reviewIds)
+            .groupBy { it.reviewId }
+            .mapValues { (_, questions) ->
+                questions.sortedBy { it.sequence }
+                    .map { q ->
+                        ReviewQuestionItemResponse(
+                            id = q.id,
+                            question = q.question,
+                            sequence = q.sequence,
+                            answer = answersByQuestionId[q.id]?.answer,
+                        )
+                    }
+            }
     }
 
     fun getReviews(userId: Long?, contentId: Long, page: Int, size: Int): Page<ReviewListItemResponse> {
@@ -104,11 +157,14 @@ class ReviewApplication(
         val quotesByReviewId = reviewQuoteService.findByReviewIds(reviewIds).groupBy { it.reviewId }
         val questionsByReviewId = reviewQuestionService.findByReviewIds(reviewIds).groupBy { it.reviewId }
         val answersByQuestionId = reviewAnswerService.findByReviewIds(reviewIds).associateBy { it.reviewQuestionId }
+        val likeCountByReviewId = reviewLikeService.countByReviews(reviewIds)
+        val commentCountByReviewId = reviewCommentService.countByReviews(reviewIds)
+        val likedReviewIds = userId?.let { reviewLikeService.findLikedReviewIds(it, reviewIds) } ?: emptySet()
 
         return reviewPage.map { review ->
             val quotes = (quotesByReviewId[review.id] ?: emptyList())
-                .sortedBy { it.sequence }
-                .map { ReviewQuoteItemResponse(id = it.id, quote = it.quote, sequence = it.sequence) }
+                .sortedBy { it.id }
+                .map { ReviewQuoteItemResponse(id = it.id, quote = it.quote, reason = it.reason) }
 
             val questions = (questionsByReviewId[review.id] ?: emptyList())
                 .sortedBy { it.sequence }
@@ -129,13 +185,62 @@ class ReviewApplication(
                 comment = review.comment,
                 shortComment = review.shortComment,
                 rating = review.rating,
-                isLiked = userId?.let { reviewLikeService.isLiked(it, review.id) } ?: false,
-                likeCount = reviewLikeService.countByReview(review.id),
-                commentCount = reviewCommentService.countByReview(review.id),
+                isLiked = review.id in likedReviewIds,
+                likeCount = likeCountByReviewId[review.id] ?: 0L,
+                commentCount = commentCountByReviewId[review.id] ?: 0L,
                 quotes = quotes,
                 questions = questions,
                 createdAt = review.createdAt,
             )
+        }
+    }
+
+    @Transactional(readOnly = true)
+    fun getReview(userId: Long?, reviewId: Long): ReviewDetailResponse {
+        val review = reviewService.getById(reviewId)
+        if (!isViewable(review, userId)) {
+            throw NoSuchElementException("존재하지 않는 리뷰입니다.")
+        }
+
+        val quotes = reviewQuoteService.findByReviewId(review.id)
+            .map { ReviewQuoteItemResponse(id = it.id, quote = it.quote, reason = it.reason) }
+
+        val questions = reviewQuestionService.findByReviewId(review.id)
+        val answersByQuestionId = reviewAnswerService.findByReviewId(review.id)
+            .associateBy { it.reviewQuestionId }
+
+        return ReviewDetailResponse(
+            reviewId = review.id,
+            userId = review.user.id,
+            nickname = review.user.nickname,
+            profileImageUrl = review.user.profileImageUrl,
+            contentId = review.content.id,
+            comment = review.comment,
+            shortComment = review.shortComment,
+            rating = review.rating,
+            isLiked = userId?.let { reviewLikeService.isLiked(it, review.id) } ?: false,
+            likeCount = reviewLikeService.countByReview(review.id),
+            commentCount = reviewCommentService.countByReview(review.id),
+            quotes = quotes,
+            questions = questions.sortedBy { it.sequence }.map { q ->
+                ReviewQuestionItemResponse(
+                    id = q.id,
+                    question = q.question,
+                    sequence = q.sequence,
+                    answer = answersByQuestionId[q.id]?.answer,
+                )
+            },
+            createdAt = review.createdAt,
+        )
+    }
+
+    /** 발행된 리뷰는 누구나, 임시저장 리뷰는 작성자 본인만 조회할 수 있다. */
+    private fun isViewable(review: Review, userId: Long?): Boolean {
+        return when (review.status) {
+            ReviewStatus.PUBLISHED -> true
+            ReviewStatus.DRAFT -> review.user.id == userId
+            // 신고 승인으로 가려진 리뷰는 작성자에게도 보이지 않는다
+            ReviewStatus.DELETED, ReviewStatus.BLOCKED -> false
         }
     }
 
@@ -152,7 +257,7 @@ class ReviewApplication(
         val review = reviewService.findActiveReview(userId, contentId) ?: return null
 
         val quotes = reviewQuoteService.findByReviewId(review.id)
-            .map { ReviewQuoteItemResponse(id = it.id, quote = it.quote, sequence = it.sequence) }
+            .map { ReviewQuoteItemResponse(id = it.id, quote = it.quote, reason = it.reason) }
 
         val questions = reviewQuestionService.findByReviewId(review.id)
         val answersByQuestionId = reviewAnswerService.findByReviewId(review.id)
@@ -165,7 +270,7 @@ class ReviewApplication(
             shortComment = review.shortComment,
             comment = review.comment,
             rating = review.rating,
-            quotes = quotes.sortedBy { it.sequence },
+            quotes = quotes,
             questions = questions.sortedBy { it.sequence }.map { q ->
                 ReviewQuestionItemResponse(
                     id = q.id,
@@ -186,7 +291,7 @@ class ReviewApplication(
 
         val draftData = existingReview?.let { review ->
             val quotes = reviewQuoteService.findByReviewId(review.id)
-                .map { ReviewQuoteItemResponse(id = it.id, quote = it.quote, sequence = it.sequence) }
+                .map { ReviewQuoteItemResponse(id = it.id, quote = it.quote, reason = it.reason) }
 
             val questions = reviewQuestionService.findByReviewId(review.id)
             val answersByQuestionId = reviewAnswerService.findByReviewId(review.id)
@@ -223,33 +328,43 @@ class ReviewApplication(
         )
     }
 
+    /** 임시저장: 필수값 검증 없이 DRAFT 상태로 저장. 없으면 생성, 있으면 덮어씀. */
     @Transactional
-    fun saveReview(userId: Long, contentId: Long, request: ReviewCreateRequest, asDraft: Boolean): ReviewSubmitResponse {
-        val existingReview = reviewService.findActiveReview(userId, contentId)
+    fun saveDraft(userId: Long, contentId: Long, request: ReviewCreateRequest): ReviewSubmitResponse {
+        val review = findOrCreateReview(userId, contentId)
+        applyReview(review, request, ReviewStatus.DRAFT)
+        return ReviewSubmitResponse(reviewId = review.id, status = review.status)
+    }
 
-        if (!asDraft) {
-            requireNotNull(request.shortComment) { "작성 완료 시 한줄평은 필수입니다." }
-            requireNotNull(request.rating) { "작성 완료 시 별점은 필수입니다." }
-        }
+    /** 발행 및 수정: 한줄평·별점 필수. PUBLISHED 상태로 저장. 없으면 생성, 있으면 덮어씀. */
+    @Transactional
+    fun publishReview(userId: Long, contentId: Long, request: ReviewCreateRequest): ReviewSubmitResponse {
+        requireNotNull(request.shortComment) { "작성 완료 시 한줄평은 필수입니다." }
+        requireNotNull(request.rating) { "작성 완료 시 별점은 필수입니다." }
 
-        val targetStatus = if (asDraft) ReviewStatus.DRAFT else ReviewStatus.PUBLISHED
+        val review = findOrCreateReview(userId, contentId)
+        applyReview(review, request, ReviewStatus.PUBLISHED)
+        return ReviewSubmitResponse(reviewId = review.id, status = review.status)
+    }
+
+    private fun findOrCreateReview(userId: Long, contentId: Long): Review {
+        reviewService.findActiveReview(userId, contentId)?.let { return it }
         val user = userService.getById(userId)
         val content = contentService.getById(contentId)
+        return reviewService.create(Review(user = user, content = content, status = ReviewStatus.DRAFT))
+    }
 
-        val review = existingReview ?: reviewService.create(
-            Review(user = user, content = content, status = ReviewStatus.DRAFT)
-        )
-
+    private fun applyReview(review: Review, request: ReviewCreateRequest, status: ReviewStatus) {
         review.update(
             shortComment = request.shortComment,
             rating = request.rating,
             comment = request.comment,
-            status = targetStatus,
+            status = status,
         )
 
         reviewQuoteService.replaceForReview(
             review.id,
-            request.quotes.map { ReviewQuoteService.QuoteItem(quote = it.quote, sequence = it.sequence) },
+            request.quotes.map { ReviewQuoteService.QuoteItem(quote = it.quote, reason = it.reason) },
         )
 
         val sequenceToQuestionId = reviewQuestionService.replaceForReview(
@@ -261,7 +376,21 @@ class ReviewApplication(
             sequenceToQuestionId,
             request.questionAnswers.map { ReviewAnswerService.AnswerItem(answer = it.answer) },
         )
+    }
 
-        return ReviewSubmitResponse(reviewId = review.id, status = review.status)
+    @Transactional
+    fun deleteReview(userId: Long, reviewId: Long) {
+        val review = reviewService.getById(reviewId)
+        if (review.user.id != userId) {
+            throw BusinessException(ErrorCode.REVIEW_ACCESS_DENIED)
+        }
+        // 댓글에 달린 신고는 reviewCommentService.deleteByReview가 함께 지운다
+        reviewCommentService.deleteByReview(reviewId)
+        reviewLikeService.deleteByReview(reviewId)
+        reviewAnswerService.deleteByReview(reviewId)
+        reviewQuestionService.deleteByReview(reviewId)
+        reviewQuoteService.deleteByReview(reviewId)
+        reportService.deleteByTarget(ReportTargetType.REVIEW, reviewId)
+        reviewService.delete(review)
     }
 }

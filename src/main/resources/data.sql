@@ -47,10 +47,10 @@ INSERT INTO review_answer (review_id, review_question_id, answer, created_at, up
 (3, 3, '감정을 표현하지 못해 오해받는 장면에서 많이 공감했다.', NOW(), NOW());
 
 -- review_quote
-INSERT INTO review_quote (review_id, quote, sequence, created_at, updated_at) VALUES
-(1, '역사는 승자의 것이 아니라 이야기하는 자의 것이다.', 0, NOW(), NOW()),
-(3, '나는 괜찮다고 말했지만, 아무도 믿지 않았다.', 0, NOW(), NOW()),
-(3, '감정이 없다는 건, 아무것도 느끼지 못한다는 게 아니었다.', 1, NOW(), NOW());
+INSERT INTO review_quote (review_id, quote, reason, created_at, updated_at) VALUES
+(1, '역사는 승자의 것이 아니라 이야기하는 자의 것이다.', '관점에 따라 역사가 달라진다는 점이 인상 깊었다.', NOW(), NOW()),
+(3, '나는 괜찮다고 말했지만, 아무도 믿지 않았다.', '겉과 속이 다른 마음을 잘 표현했다.', NOW(), NOW()),
+(3, '감정이 없다는 건, 아무것도 느끼지 못한다는 게 아니었다.', '무감정에 대한 통찰이 새로웠다.', NOW(), NOW());
 
 -- content_like
 INSERT INTO content_like (user_id, content_id, created_at, updated_at) VALUES

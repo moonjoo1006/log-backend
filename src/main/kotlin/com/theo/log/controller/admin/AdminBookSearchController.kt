@@ -1,4 +1,4 @@
-package com.theo.log.controller
+package com.theo.log.controller.admin
 
 import com.theo.log.application.BookSearchApplication
 import com.theo.log.controller.response.BookSearchResponse
@@ -12,10 +12,10 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
-@Tag(name = "Book", description = "도서 검색 API (Kakao)")
+@Tag(name = "Admin - Book", description = "어드민 도서 검색 API (Kakao)")
 @RestController
-@RequestMapping("/books")
-class BookSearchController(
+@RequestMapping("/admin/books")
+class AdminBookSearchController(
     val bookSearchApplication: BookSearchApplication,
 ) {
 

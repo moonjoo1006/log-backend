@@ -13,7 +13,6 @@ data class ContentDetailResponse(
     val isbn: String?,
     val director: String?,
     val runtimeMinutes: Int?,
-    val liked: Boolean,
     val reviewCount: Long,
     val likeCount: Long,
     val averageRating: Double?,

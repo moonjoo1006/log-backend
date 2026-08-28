@@ -31,5 +31,10 @@ class ReviewQuestionService(val reviewQuestionRepository: ReviewQuestionReposito
         return saved.associate { it.sequence to it.id }
     }
 
+    @Transactional
+    fun deleteByReview(reviewId: Long) {
+        reviewQuestionRepository.deleteByReviewId(reviewId)
+    }
+
     data class QuestionAnswerItem(val question: String, val answer: String)
 }

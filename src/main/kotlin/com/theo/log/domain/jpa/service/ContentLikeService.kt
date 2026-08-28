@@ -23,6 +23,13 @@ class ContentLikeService(val contentLikeRepository: ContentLikeRepository) {
     }
 
     @Transactional(readOnly = true)
+    fun getLikedContentIds(userId: Long, contentIds: List<Long>): Set<Long> {
+        return contentLikeRepository.findByUserIdAndContentIdIn(userId, contentIds)
+            .map { it.contentId }
+            .toSet()
+    }
+
+    @Transactional(readOnly = true)
     fun countByContent(contentId: Long): Long {
         return contentLikeRepository.countByContentId(contentId)
     }

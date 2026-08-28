@@ -12,9 +12,16 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class ReviewService(val reviewRepository: ReviewRepository) {
 
+    /** 어드민 집계용. 신고 여부와 무관한 전체 수. */
     @Transactional(readOnly = true)
     fun countByContent(contentId: Long): Long {
-        return reviewRepository.countByContentId(contentId)
+        return reviewRepository.countByContentIdAndStatus(contentId, ReviewStatus.PUBLISHED)
+    }
+
+    /** 사용자 화면 집계용. 목록에서 빠지는 신고된 리뷰를 수에서도 뺀다. */
+    @Transactional(readOnly = true)
+    fun countVisibleByContent(contentId: Long): Long {
+        return reviewRepository.countVisibleByContentIdAndStatus(contentId, ReviewStatus.PUBLISHED)
     }
 
     @Transactional(readOnly = true)
@@ -27,9 +34,16 @@ class ReviewService(val reviewRepository: ReviewRepository) {
         return reviewRepository.findByUserIdAndStatus(userId, ReviewStatus.DRAFT)
     }
 
+    /** 본인 목록용. 신고된 리뷰도 작성자에게는 보여준다. */
     @Transactional(readOnly = true)
     fun findPublishedByUser(userId: Long): List<Review> {
         return reviewRepository.findByUserIdAndStatus(userId, ReviewStatus.PUBLISHED)
+    }
+
+    /** 남에게 보이는 특정 유저의 리뷰 목록. 신고된 리뷰는 뺀다. */
+    @Transactional(readOnly = true)
+    fun findVisiblePublishedByUser(userId: Long): List<Review> {
+        return reviewRepository.findVisibleByUserIdAndStatus(userId, ReviewStatus.PUBLISHED)
     }
 
     @Transactional(readOnly = true)
@@ -44,9 +58,21 @@ class ReviewService(val reviewRepository: ReviewRepository) {
         return reviewRepository.findById(id).orElseThrow { NoSuchElementException("존재하지 않는 리뷰입니다.") }
     }
 
+    /** 어드민 조회용. 상태와 무관하게 ID로 직접 찾는다. 없는 ID는 결과에서 빠진다. */
+    @Transactional(readOnly = true)
+    fun findAllByIds(ids: List<Long>): List<Review> {
+        if (ids.isEmpty()) return emptyList()
+        return reviewRepository.findAllById(ids)
+    }
+
     @Transactional
     fun create(review: Review): Review {
         return reviewRepository.save(review)
+    }
+
+    @Transactional
+    fun delete(review: Review) {
+        reviewRepository.delete(review)
     }
 
     @Transactional(readOnly = true)
