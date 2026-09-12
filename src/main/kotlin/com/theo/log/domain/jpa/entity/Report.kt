@@ -33,6 +33,20 @@ class Report(
     @Column(name = "target_id", nullable = false)
     val targetId: Long,
 
+    /**
+     * 신고 대상 작성자. 댓글은 승인 시 행이 지워져 대상에서 작성자를 되찾을 수 없으므로
+     * 접수 시점에 복사해 둔다. 컬럼 추가 전에 쌓인 신고는 null이다.
+     */
+    @Column(name = "target_owner_id")
+    val targetOwnerId: Long? = null,
+
+    /**
+     * 접수 시점의 대상 원문. 대상이 사라진 뒤에도 무엇을 왜 지웠는지 근거로 남긴다.
+     * 리뷰는 수정될 수 있어 현재 원문과 다를 수 있다.
+     */
+    @Column(name = "target_snapshot", columnDefinition = "TEXT")
+    val targetSnapshot: String? = null,
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     val reason: ReportReason,

@@ -1,6 +1,5 @@
 package com.theo.log.application
 
-import com.theo.log.domain.common.CommentStatus
 import com.theo.log.domain.common.ReportReason
 import com.theo.log.domain.common.ReportStatus
 import com.theo.log.domain.common.ReportTargetType
@@ -9,7 +8,6 @@ import com.theo.log.domain.exception.BusinessException
 import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.Report
 import com.theo.log.domain.jpa.entity.Review
-import com.theo.log.domain.jpa.entity.ReviewComment
 import com.theo.log.domain.jpa.service.ReportService
 import com.theo.log.domain.jpa.service.ReviewCommentService
 import com.theo.log.domain.jpa.service.ReviewService
@@ -50,16 +48,17 @@ class AdminReportApplicationTest {
     }
 
     @Test
-    fun `댓글 신고를 승인하면 댓글이 BLOCKED가 된다`() {
+    fun `댓글 신고를 승인하면 댓글을 지우고 신고 행은 남긴다`() {
         val target = report(ReportTargetType.COMMENT, 20L)
         given(reportService.getById(1L)).willReturn(target)
-        val comment = mock(ReviewComment::class.java)
-        given(reviewCommentService.getById(20L)).willReturn(comment)
 
-        adminReportApplication.accept(1L, null)
+        adminReportApplication.accept(1L, "광고")
 
-        verify(comment).changeStatus(CommentStatus.BLOCKED)
+        verify(reviewCommentService).deleteById(20L)
         assertEquals(ReportStatus.ACCEPTED, target.status)
+        // 신고 행까지 지우면 판정 근거와 원문 스냅샷이 사라진다
+        verify(reportService, org.mockito.Mockito.never())
+            .deleteByTarget(ReportTargetType.COMMENT, 20L)
     }
 
     @Test

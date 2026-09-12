@@ -73,6 +73,17 @@ class ReviewCommentService(
         getById(commentId).changeStatus(status)
     }
 
+    /**
+     * 신고 승인으로 완전히 지운다. 좋아요는 소프트 참조라 DB가 정리해주지 않아 먼저 치운다.
+     * 신고 행은 남긴다 — 처리 이력과 판정 근거(원문 스냅샷)가 사라지면 안 된다.
+     */
+    @Transactional
+    fun deleteById(commentId: Long) {
+        val comment = getById(commentId)
+        reviewCommentLikeService.deleteByComments(listOf(commentId))
+        reviewCommentRepository.delete(comment)
+    }
+
     @Transactional
     fun deleteByReview(reviewId: Long) {
         val commentIds = reviewCommentRepository.findByReviewId(reviewId).map { it.id }

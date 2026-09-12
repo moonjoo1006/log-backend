@@ -1,7 +1,6 @@
 package com.theo.log.application
 
 import com.theo.log.controller.response.AdminReportListItemResponse
-import com.theo.log.domain.common.CommentStatus
 import com.theo.log.domain.common.ReportStatus
 import com.theo.log.domain.common.ReportTargetType
 import com.theo.log.domain.common.ReviewStatus
@@ -49,8 +48,9 @@ class AdminReportApplication(
             ReportTargetType.REVIEW ->
                 reviewService.getById(report.targetId).changeStatus(ReviewStatus.BLOCKED)
 
+            // 댓글은 가리지 않고 지운다. 판정 근거는 신고 행의 원문 스냅샷에 남는다.
             ReportTargetType.COMMENT ->
-                reviewCommentService.getById(report.targetId).changeStatus(CommentStatus.BLOCKED)
+                reviewCommentService.deleteById(report.targetId)
         }
         processTogether(report, ReportStatus.PENDING, ReportStatus.ACCEPTED, memo)
     }
@@ -130,6 +130,8 @@ class AdminReportApplication(
                 is ReviewComment -> target.content
                 else -> null
             },
+            targetSnapshot = report.targetSnapshot,
+            targetOwnerId = report.targetOwnerId,
             targetAuthorNickname = when (target) {
                 is Review -> target.user.nickname
                 is ReviewComment -> target.user.nickname

@@ -1,4 +1,7 @@
-CREATE DATABASE log;
+CREATE DATABASE IF NOT EXISTS log
+    DEFAULT CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+USE log;
 
 CREATE TABLE IF NOT EXISTS users
 (
@@ -176,6 +179,8 @@ CREATE TABLE IF NOT EXISTS report
     reporter_id  BIGINT       NOT NULL,
     target_type  VARCHAR(16)  NOT NULL,
     target_id    BIGINT       NOT NULL,
+    target_owner_id BIGINT    NULL,               -- 신고 대상 작성자 (대상 삭제 후에도 추적)
+    target_snapshot TEXT      NULL,               -- 접수 시점 대상 원문 (삭제 후 판정 근거)
     reason       VARCHAR(32)  NOT NULL,
     status       VARCHAR(16)  NOT NULL DEFAULT 'PENDING',
     processed_by BIGINT       NULL,

@@ -42,11 +42,18 @@ class ReportApplicationTest {
         return { saved }
     }
 
-    private fun givenReview(ownerId: Long, reviewId: Long = 10L) {
+    private fun givenReview(
+        ownerId: Long,
+        reviewId: Long = 10L,
+        shortComment: String? = "한줄평",
+        comment: String? = "본문",
+    ) {
         val owner = mock(User::class.java)
         given(owner.id).willReturn(ownerId)
         val review = mock(Review::class.java)
         given(review.user).willReturn(owner)
+        given(review.shortComment).willReturn(shortComment)
+        given(review.comment).willReturn(comment)
         given(reviewService.getById(reviewId)).willReturn(review)
     }
 
@@ -55,6 +62,7 @@ class ReportApplicationTest {
         given(owner.id).willReturn(ownerId)
         val comment = mock(ReviewComment::class.java)
         given(comment.user).willReturn(owner)
+        given(comment.content).willReturn("광고성 댓글입니다")
         given(reviewCommentService.getById(commentId)).willReturn(comment)
     }
 
@@ -82,6 +90,29 @@ class ReportApplicationTest {
         val report = assertNotNull(saved())
         assertEquals(ReportTargetType.COMMENT, report.targetType)
         assertEquals(20L, report.targetId)
+    }
+
+    @Test
+    fun `댓글 신고는 작성자와 원문을 함께 남긴다`() {
+        givenComment(ownerId = 2L)
+        val saved = givenSavedReport()
+
+        reportApplication.reportComment(20L, reporterId, request)
+
+        val report = assertNotNull(saved())
+        // 승인으로 댓글이 지워져도 이 둘로 판정 근거와 작성자를 되짚을 수 있다
+        assertEquals(2L, report.targetOwnerId)
+        assertEquals("광고성 댓글입니다", report.targetSnapshot)
+    }
+
+    @Test
+    fun `리뷰 신고의 원문 스냅샷은 한줄평을 우선하고 없으면 본문을 쓴다`() {
+        givenReview(ownerId = 2L, shortComment = null, comment = "본문만 있는 리뷰")
+        val saved = givenSavedReport()
+
+        reportApplication.reportReview(10L, reporterId, request)
+
+        assertEquals("본문만 있는 리뷰", assertNotNull(saved()).targetSnapshot)
     }
 
     @Test

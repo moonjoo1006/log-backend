@@ -23,20 +23,31 @@ class ReportApplication(
     fun reportReview(reviewId: Long, reporterId: Long, request: ReportCreateRequest): ReportCreateResponse {
         // report는 소프트 참조라 DB가 대상 존재를 막지 못한다. 조회로 검증한다.
         val review = reviewService.getById(reviewId)
-        return create(reporterId, ReportTargetType.REVIEW, reviewId, review.user.id, request.reason)
+        return create(
+            reporterId, ReportTargetType.REVIEW, reviewId, review.user.id, request.reason,
+            snapshot = review.shortComment ?: review.comment,
+        )
     }
 
     fun reportComment(commentId: Long, reporterId: Long, request: ReportCreateRequest): ReportCreateResponse {
         val comment = reviewCommentService.getById(commentId)
-        return create(reporterId, ReportTargetType.COMMENT, commentId, comment.user.id, request.reason)
+        return create(
+            reporterId, ReportTargetType.COMMENT, commentId, comment.user.id, request.reason,
+            snapshot = comment.content,
+        )
     }
 
+    /**
+     * 대상 작성자와 원문을 접수 시점에 복사해 둔다. 승인으로 댓글이 지워지면
+     * 대상에서 되찾을 수 없어 판정 근거와 반복 위반자 추적이 끊기기 때문이다.
+     */
     private fun create(
         reporterId: Long,
         targetType: ReportTargetType,
         targetId: Long,
         targetOwnerId: Long,
         reason: ReportReason,
+        snapshot: String?,
     ): ReportCreateResponse {
         if (targetOwnerId == reporterId) {
             throw BusinessException(ErrorCode.SELF_REPORT_NOT_ALLOWED)
@@ -50,6 +61,8 @@ class ReportApplication(
                     reporterId = reporterId,
                     targetType = targetType,
                     targetId = targetId,
+                    targetOwnerId = targetOwnerId,
+                    targetSnapshot = snapshot,
                     reason = reason,
                 ),
             )
