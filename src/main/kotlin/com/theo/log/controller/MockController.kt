@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.context.annotation.Profile
 import org.springframework.http.HttpStatus
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController
 import java.time.LocalDateTime
 
 @Tag(name = "Mock", description = "Mock 데이터 API")
-@Profile("!prod")
+@Profile("!production")
 @RestController
 @RequestMapping("/mock")
 class MockController(
@@ -35,6 +36,7 @@ class MockController(
     @Operation(summary = "Mock 데이터 초기화", description = "data.sql의 전체 데이터를 생성합니다.")
     @PostMapping("/init")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     fun init(): Map<String, String> {
         val users = userRepository.saveAll(
             listOf(
