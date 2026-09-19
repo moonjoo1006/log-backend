@@ -34,7 +34,8 @@ interface ContentRepository : JpaRepository<Content, Long> {
      * 각 행은 [Content, Schedule?] 이며, 스케줄이 없으면 두 번째 원소가 null 이다.
      *
      * 어드민은 중단(OFF)된 스케줄도 봐야 하므로 status 로 거르지 않는다. 거르면 중단 건이
-     * '미예약'과 구분되지 않는다. unscheduled 가 true 면 스케줄이 없는(미예약) 콘텐츠만 남긴다.
+     * '미예약'과 구분되지 않는다. phaseOrder(SchedulePhase.sortOrder)를 주면 그 상태만 남긴다(상태 탭).
+     * 상태 판정은 정렬에 쓰는 CASE 식을 WHERE 에도 그대로 쓴다 — 두 CASE 는 함께 고쳐야 한다.
      *
      * 콘텐츠당 스케줄이 1개라는 전제(스케줄은 기간 설정에서 없을 때만 만들고, 있으면 기간만 바꿈 + ISBN unique)에 기대어
      * 단순 LEFT JOIN 을 쓴다. 같은 콘텐츠를 여러 기간에 재노출하게 되면 "현재 스케줄 1건"만
@@ -48,7 +49,14 @@ interface ContentRepository : JpaRepository<Content, Long> {
         LEFT JOIN Schedule s ON s.content = c
         WHERE (:category IS NULL OR c.categoryType = :category)
           AND (:keyword IS NULL OR c.title LIKE CONCAT('%', :keyword, '%'))
-          AND (:unscheduled = FALSE OR s.id IS NULL)
+          AND (:phaseOrder IS NULL OR
+            CASE
+              WHEN s.id IS NULL THEN 4
+              WHEN s.status = :suspendedStatus THEN 2
+              WHEN s.startedAt <= :now AND s.endedAt >= :now THEN 0
+              WHEN s.startedAt > :now THEN 1
+              ELSE 3
+            END = :phaseOrder)
         ORDER BY
           CASE
             WHEN s.id IS NULL THEN 4
@@ -65,13 +73,20 @@ interface ContentRepository : JpaRepository<Content, Long> {
         LEFT JOIN Schedule s ON s.content = c
         WHERE (:category IS NULL OR c.categoryType = :category)
           AND (:keyword IS NULL OR c.title LIKE CONCAT('%', :keyword, '%'))
-          AND (:unscheduled = FALSE OR s.id IS NULL)
+          AND (:phaseOrder IS NULL OR
+            CASE
+              WHEN s.id IS NULL THEN 4
+              WHEN s.status = :suspendedStatus THEN 2
+              WHEN s.startedAt <= :now AND s.endedAt >= :now THEN 0
+              WHEN s.startedAt > :now THEN 1
+              ELSE 3
+            END = :phaseOrder)
         """,
     )
     fun findAdminContents(
         @Param("category") category: CategoryType?,
         @Param("keyword") keyword: String?,
-        @Param("unscheduled") unscheduled: Boolean,
+        @Param("phaseOrder") phaseOrder: Int?,
         @Param("now") now: LocalDateTime,
         pageable: Pageable,
         @Param("suspendedStatus") suspendedStatus: ScheduleStatus = ScheduleStatus.OFF,

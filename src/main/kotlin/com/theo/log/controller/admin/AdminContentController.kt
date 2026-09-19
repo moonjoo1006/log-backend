@@ -10,6 +10,7 @@ import com.theo.log.controller.response.AdminContentListItemResponse
 import com.theo.log.controller.response.ContentCreateResponse
 import com.theo.log.controller.response.ScheduleResponse
 import com.theo.log.domain.common.CategoryType
+import com.theo.log.domain.common.SchedulePhase
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -39,7 +40,7 @@ class AdminContentController(
     @Operation(
         summary = "콘텐츠 목록 조회 (어드민)",
         description = "노출 기간과 진행 상태를 함께 반환한다. 오늘 기준 진행중 → 예정 → 종료 → 미예약 순으로 정렬되며, " +
-            "같은 상태 안에서는 시작일 내림차순이다. category, keyword(제목), unscheduled(미예약만)로 필터 가능.",
+            "같은 상태 안에서는 시작일 내림차순이다. category, keyword(제목), phase(진행 상태)로 필터 가능.",
     )
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "조회 성공"),
@@ -48,12 +49,12 @@ class AdminContentController(
     fun getContents(
         @Parameter(description = "카테고리 필터 (BOOK, MOVIE)") @RequestParam(required = false) category: CategoryType?,
         @Parameter(description = "제목 검색어") @RequestParam(required = false) keyword: String?,
-        @Parameter(description = "true면 노출 기간이 없는(미예약) 콘텐츠만 조회")
-        @RequestParam(defaultValue = "false") unscheduled: Boolean,
+        @Parameter(description = "진행 상태 필터 (ONGOING, UPCOMING, SUSPENDED, ENDED, NONE). 없으면 전체")
+        @RequestParam(required = false) phase: SchedulePhase?,
         @Parameter(description = "페이지 번호 (0부터 시작)") @RequestParam(defaultValue = "0") page: Int,
         @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") size: Int,
     ): Page<AdminContentListItemResponse> {
-        return contentApplication.getAdminContents(category, keyword, unscheduled, page, size)
+        return contentApplication.getAdminContents(category, keyword, phase, page, size)
     }
 
     @Operation(

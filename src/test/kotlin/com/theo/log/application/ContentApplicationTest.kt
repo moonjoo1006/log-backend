@@ -89,19 +89,19 @@ class ContentApplicationTest {
         val rows = schedules.map { arrayOf<Any?>(it?.content ?: content(), it) }
         given(
             contentService.findAdminContents(
-                anyArg(), anyArg(), Mockito.anyBoolean(), anyArg(), Mockito.anyInt(), Mockito.anyInt(),
+                anyArg(), anyArg(), anyArg(), anyArg(), Mockito.anyInt(), Mockito.anyInt(),
             ),
         ).willReturn(PageImpl(rows))
     }
 
     @Test
-    fun `미예약만 보기 조건을 목록 조회에 넘긴다`() {
+    fun `상태 탭 조건을 목록 조회에 넘긴다`() {
         givenAdminContents(null)
 
-        contentApplication.getAdminContents(null, null, true, 0, 20)
+        contentApplication.getAdminContents(null, null, SchedulePhase.UPCOMING, 0, 20)
 
         verify(contentService).findAdminContents(
-            Mockito.isNull(), Mockito.isNull(), Mockito.eq(true), anyArg(), Mockito.eq(0), Mockito.eq(20),
+            Mockito.isNull(), Mockito.isNull(), Mockito.eq(SchedulePhase.UPCOMING), anyArg(), Mockito.eq(0), Mockito.eq(20),
         )
     }
 
@@ -120,7 +120,7 @@ class ContentApplicationTest {
             null,
         )
 
-        val items = contentApplication.getAdminContents(null, null, false, 0, 20).content
+        val items = contentApplication.getAdminContents(null, null, null, 0, 20).content
 
         assertEquals(
             listOf(SchedulePhase.ONGOING, SchedulePhase.UPCOMING, SchedulePhase.ENDED, SchedulePhase.NONE),
@@ -138,7 +138,7 @@ class ContentApplicationTest {
             schedule(today.atStartOfDay(), today.plusDays(6).atTime(23, 59, 59)),
         )
 
-        val item = contentApplication.getAdminContents(null, null, false, 0, 20).content.first()
+        val item = contentApplication.getAdminContents(null, null, null, 0, 20).content.first()
 
         assertEquals(SchedulePhase.ONGOING, item.schedulePhase)
     }
@@ -150,7 +150,7 @@ class ContentApplicationTest {
             .also { it.changeStatus(ScheduleStatus.OFF) }
         givenAdminContents(suspended)
 
-        val item = contentApplication.getAdminContents(null, null, false, 0, 20).content.first()
+        val item = contentApplication.getAdminContents(null, null, null, 0, 20).content.first()
 
         assertEquals(SchedulePhase.SUSPENDED, item.schedulePhase)
     }

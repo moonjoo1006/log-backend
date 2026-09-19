@@ -61,13 +61,13 @@ class ContentApplication(
     fun getAdminContents(
         category: CategoryType?,
         keyword: String?,
-        unscheduled: Boolean,
+        phase: SchedulePhase?,
         page: Int,
         size: Int,
     ): Page<AdminContentListItemResponse> {
-        // 정렬과 표시가 어긋나지 않도록 쿼리와 상태 계산에 같은 시각을 쓴다.
+        // 정렬·탭 필터와 표시가 어긋나지 않도록 쿼리와 상태 계산에 같은 시각을 쓴다.
         val now = LocalDateTime.now()
-        return contentService.findAdminContents(category, keyword, unscheduled, now, page, size).map { row ->
+        return contentService.findAdminContents(category, keyword, phase, now, page, size).map { row ->
             val content = row[0] as Content
             val schedule = row[1] as Schedule?
             AdminContentListItemResponse(

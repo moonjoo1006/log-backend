@@ -1,6 +1,7 @@
 package com.theo.log.domain.jpa.service
 
 import com.theo.log.domain.common.CategoryType
+import com.theo.log.domain.common.SchedulePhase
 import com.theo.log.domain.jpa.entity.Content
 import com.theo.log.domain.jpa.repository.ContentRepository
 import org.springframework.data.domain.Page
@@ -34,16 +35,16 @@ class ContentService(val contentRepository: ContentRepository) {
         return contentRepository.findContents(category, keyword, pageable)
     }
 
-    /** 어드민 목록. 정렬이 쿼리에 박혀 있어 Pageable 에는 정렬을 주지 않는다. 각 행은 [Content, Schedule?]. */
+    /** 어드민 목록. 정렬이 쿼리에 박혀 있어 Pageable 에는 정렬을 주지 않는다. 각 행은 [Content, Schedule?]. phase 가 null 이면 전체. */
     @Transactional(readOnly = true)
     fun findAdminContents(
         category: CategoryType?,
         keyword: String?,
-        unscheduled: Boolean,
+        phase: SchedulePhase?,
         now: LocalDateTime,
         page: Int,
         size: Int,
     ): Page<Array<Any?>> {
-        return contentRepository.findAdminContents(category, keyword, unscheduled, now, PageRequest.of(page, size))
+        return contentRepository.findAdminContents(category, keyword, phase?.sortOrder, now, PageRequest.of(page, size))
     }
 }
