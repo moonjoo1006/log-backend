@@ -2,6 +2,7 @@ package com.theo.log.application
 
 import com.theo.log.controller.request.UserSignUpRequest
 import com.theo.log.controller.request.UserUpdateRequest
+import com.theo.log.controller.response.AdminUserListItemResponse
 import com.theo.log.controller.response.UserCheckResponse
 import com.theo.log.controller.response.UserInfoResponse
 import com.theo.log.controller.response.UserSignUpResponse
@@ -13,6 +14,7 @@ import com.theo.log.domain.jpa.entity.User
 import com.theo.log.domain.jpa.service.TermsAgreementService
 import com.theo.log.domain.jpa.service.TermsService
 import com.theo.log.domain.jpa.service.UserService
+import org.springframework.data.domain.Page
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -120,5 +122,21 @@ class UserApplication(
             userId = user?.id,
             status = user?.status,
         )
+    }
+
+    /** 어드민 회원 목록. 최근 가입순(ID 내림차순)이며 탈퇴한 회원도 포함한다. */
+    @Transactional(readOnly = true)
+    fun getAdminUsers(page: Int, size: Int): Page<AdminUserListItemResponse> {
+        return userService.findUsers(page, size).map { user ->
+            AdminUserListItemResponse(
+                id = user.id,
+                appUserId = user.appUserId,
+                nickname = user.nickname,
+                status = user.status,
+                email = user.email,
+                profileImageUrl = user.profileImageUrl,
+                createdAt = user.createdAt,
+            )
+        }
     }
 }

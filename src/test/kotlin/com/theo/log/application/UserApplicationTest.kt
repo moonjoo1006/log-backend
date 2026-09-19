@@ -11,6 +11,8 @@ import com.theo.log.domain.jpa.service.UserService
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -90,5 +92,34 @@ class UserApplicationTest {
         val e = assertFailsWith<BusinessException> { userApplication.withdraw(1L) }
 
         assertEquals(ErrorCode.ALREADY_WITHDRAWN, e.errorCode)
+    }
+
+    @Test
+    fun `어드민 회원 목록은 회원 정보와 전체 건수를 함께 내려준다`() {
+        val joined = User(
+            appUserId = 1001L,
+            nickname = "테오",
+            status = UserStatus.JOIN,
+            email = "theo@example.com",
+            profileImageUrl = "https://example.com/theo.jpg",
+        )
+        val withdrawn = User(appUserId = 1002L, nickname = "떠난회원", status = UserStatus.JOIN)
+            .also { it.withdraw() }
+        given(userService.findUsers(0, 20)).willReturn(PageImpl(listOf(joined, withdrawn), PageRequest.of(0, 20), 42))
+
+        val page = userApplication.getAdminUsers(0, 20)
+
+        assertEquals(42, page.totalElements)
+        val first = page.content[0]
+        assertEquals(1001L, first.appUserId)
+        assertEquals("테오", first.nickname)
+        assertEquals(UserStatus.JOIN, first.status)
+        assertEquals("theo@example.com", first.email)
+        assertEquals("https://example.com/theo.jpg", first.profileImageUrl)
+        // 탈퇴 회원은 마스킹된 값이 그대로 내려간다
+        val second = page.content[1]
+        assertEquals(UserStatus.WITHDRAW, second.status)
+        assertEquals("탈퇴한 회원", second.nickname)
+        assertNull(second.email)
     }
 }
