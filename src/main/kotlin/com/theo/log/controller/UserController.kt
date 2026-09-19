@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -65,6 +66,20 @@ class UserController(
         @RequestBody request: UserUpdateRequest,
     ): UserInfoResponse {
         return userApplication.updateMe(userId, request)
+    }
+
+    @Operation(summary = "회원 탈퇴", description = "X-User-Id로 로그인 유저 본인을 탈퇴 처리합니다(소프트 삭제).")
+    @ApiResponses(
+        ApiResponse(responseCode = "204", description = "탈퇴 성공"),
+        ApiResponse(responseCode = "404", description = "존재하지 않는 유저"),
+        ApiResponse(responseCode = "409", description = "이미 탈퇴한 유저"),
+    )
+    @DeleteMapping("/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun withdraw(
+        @RequestHeader("X-User-Id") userId: Long,
+    ) {
+        userApplication.withdraw(userId)
     }
 
     @Operation(summary = "가입 여부 확인", description = "appUserId로 앱 가입 여부를 확인합니다.")

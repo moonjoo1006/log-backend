@@ -41,4 +41,11 @@ class User(
         nickname?.let { this.nickname = it }
         profileImageUrl?.let { this.profileImageUrl = it }
     }
+
+    fun withdraw() {
+        this.status = UserStatus.WITHDRAW
+        this.email = null
+        this.profileImageUrl = null
+        this.nickname = "탈퇴한 회원"
+    }
 }

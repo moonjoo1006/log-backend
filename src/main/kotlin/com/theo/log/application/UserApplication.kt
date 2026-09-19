@@ -103,6 +103,15 @@ class UserApplication(
         )
     }
 
+    @Transactional
+    fun withdraw(userId: Long) {
+        val user = userService.getById(userId)
+        if (user.status == UserStatus.WITHDRAW) {
+            throw BusinessException(ErrorCode.ALREADY_WITHDRAWN)
+        }
+        user.withdraw()
+    }
+
     @Transactional(readOnly = true)
     fun check(appUserId: Long): UserCheckResponse {
         val user = userService.findByAppUserId(appUserId)
