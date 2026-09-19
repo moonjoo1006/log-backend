@@ -39,10 +39,11 @@ class ContentService(val contentRepository: ContentRepository) {
     fun findAdminContents(
         category: CategoryType?,
         keyword: String?,
+        unscheduled: Boolean,
         now: LocalDateTime,
         page: Int,
         size: Int,
     ): Page<Array<Any?>> {
-        return contentRepository.findAdminContents(category, keyword, now, PageRequest.of(page, size))
+        return contentRepository.findAdminContents(category, keyword, unscheduled, now, PageRequest.of(page, size))
     }
 }

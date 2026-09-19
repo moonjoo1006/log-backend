@@ -2,16 +2,12 @@ package com.theo.log.controller.request
 
 import com.theo.log.domain.common.CategoryType
 import jakarta.validation.constraints.NotBlank
-import java.time.LocalDateTime
 
+/** 콘텐츠 등록. 노출 기간은 여기서 받지 않고 스케줄 설정(PUT /admin/contents/{id}/schedule)으로 따로 지정한다. */
 data class ContentCreateRequest(
     val categoryType: CategoryType,
     @field:NotBlank
     val title: String,
-    // 노출 기간. 콘텐츠 등록과 동시에 스케줄을 만든다.
-    val startedAt: LocalDateTime,
-    val endedAt: LocalDateTime,
-    val memo: String? = null,
     val description: String? = null,
     val coverImageUrl: String? = null,
     val purchaseUrl: String? = null,

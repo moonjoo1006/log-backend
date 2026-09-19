@@ -61,12 +61,13 @@ class ContentApplication(
     fun getAdminContents(
         category: CategoryType?,
         keyword: String?,
+        unscheduled: Boolean,
         page: Int,
         size: Int,
     ): Page<AdminContentListItemResponse> {
         // 정렬과 표시가 어긋나지 않도록 쿼리와 상태 계산에 같은 시각을 쓴다.
         val now = LocalDateTime.now()
-        return contentService.findAdminContents(category, keyword, now, page, size).map { row ->
+        return contentService.findAdminContents(category, keyword, unscheduled, now, page, size).map { row ->
             val content = row[0] as Content
             val schedule = row[1] as Schedule?
             AdminContentListItemResponse(
@@ -180,19 +181,13 @@ class ContentApplication(
         schedulePhase = phaseOf(schedule, LocalDateTime.now()),
     )
 
-    /** 어드민 콘텐츠 등록. 노출 스케줄을 함께 만든다. ISBN 중복이거나 기간이 겹치면 409. */
+    /** 어드민 콘텐츠 등록. 스케줄은 만들지 않는다(미예약 상태로 생긴다). ISBN 중복이면 409. */
     @Transactional
     fun createContent(request: ContentCreateRequest): ContentCreateResponse {
-        if (!request.startedAt.isBefore(request.endedAt)) {
-            throw BusinessException(ErrorCode.INVALID_SCHEDULE_PERIOD)
-        }
         // Kakao 검색 결과는 ISBN이 없을 때 빈 문자열을 준다. unique 제약이 빈 문자열은 중복으로 보므로 null로 저장한다.
         val isbn = request.isbn?.takeIf { it.isNotBlank() }
         if (isbn != null && contentService.existsByIsbn(isbn)) {
             throw BusinessException(ErrorCode.DUPLICATE_CONTENT)
-        }
-        if (scheduleService.existsOverlapped(request.startedAt, request.endedAt)) {
-            throw BusinessException(ErrorCode.SCHEDULE_OVERLAPPED)
         }
 
         val content = contentService.create(
@@ -207,14 +202,6 @@ class ContentApplication(
                 isbn = isbn,
                 director = request.director,
                 runtimeMinutes = request.runtimeMinutes,
-            )
-        )
-        scheduleService.create(
-            Schedule(
-                content = content,
-                startedAt = request.startedAt,
-                endedAt = request.endedAt,
-                memo = request.memo,
             )
         )
         return ContentCreateResponse(id = content.id)

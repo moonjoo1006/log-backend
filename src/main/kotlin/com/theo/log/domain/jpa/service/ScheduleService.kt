@@ -37,6 +37,12 @@ class ScheduleService(val scheduleRepository: ScheduleRepository) {
         return scheduleRepository.existsOverlapped(startedAt, endedAt, excludeScheduleId)
     }
 
+    /** 주어진 기간과 겹치는 스케줄. 중단(OFF) 건도 포함한다. */
+    @Transactional(readOnly = true)
+    fun findOverlapping(startedAt: LocalDateTime, endedAt: LocalDateTime): List<Schedule> {
+        return scheduleRepository.findOverlapping(startedAt, endedAt)
+    }
+
     @Transactional
     fun create(schedule: Schedule): Schedule {
         return scheduleRepository.save(schedule)

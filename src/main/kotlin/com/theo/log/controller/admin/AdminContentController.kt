@@ -39,7 +39,7 @@ class AdminContentController(
     @Operation(
         summary = "콘텐츠 목록 조회 (어드민)",
         description = "노출 기간과 진행 상태를 함께 반환한다. 오늘 기준 진행중 → 예정 → 종료 → 미예약 순으로 정렬되며, " +
-            "같은 상태 안에서는 시작일 내림차순이다. category, keyword(제목)로 필터 가능.",
+            "같은 상태 안에서는 시작일 내림차순이다. category, keyword(제목), unscheduled(미예약만)로 필터 가능.",
     )
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "조회 성공"),
@@ -48,21 +48,22 @@ class AdminContentController(
     fun getContents(
         @Parameter(description = "카테고리 필터 (BOOK, MOVIE)") @RequestParam(required = false) category: CategoryType?,
         @Parameter(description = "제목 검색어") @RequestParam(required = false) keyword: String?,
+        @Parameter(description = "true면 노출 기간이 없는(미예약) 콘텐츠만 조회")
+        @RequestParam(defaultValue = "false") unscheduled: Boolean,
         @Parameter(description = "페이지 번호 (0부터 시작)") @RequestParam(defaultValue = "0") page: Int,
         @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") size: Int,
     ): Page<AdminContentListItemResponse> {
-        return contentApplication.getAdminContents(category, keyword, page, size)
+        return contentApplication.getAdminContents(category, keyword, unscheduled, page, size)
     }
 
     @Operation(
         summary = "콘텐츠 등록",
-        description = "책/영화를 콘텐츠로 등록하고 노출 스케줄을 함께 생성한다. " +
-            "ISBN이 이미 등록되어 있거나 요청 기간이 기존 스케줄과 겹치면 409를 반환한다.",
+        description = "책/영화를 콘텐츠로 등록한다. 노출 스케줄은 만들지 않으며(미예약), " +
+            "노출 기간은 스케줄 설정 API로 따로 지정한다. ISBN이 이미 등록되어 있으면 409를 반환한다.",
     )
     @ApiResponses(
         ApiResponse(responseCode = "201", description = "등록 성공"),
-        ApiResponse(responseCode = "400", description = "종료일이 시작일보다 앞섬"),
-        ApiResponse(responseCode = "409", description = "이미 등록된 ISBN 또는 기간이 겹치는 스케줄 존재"),
+        ApiResponse(responseCode = "409", description = "이미 등록된 ISBN"),
     )
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

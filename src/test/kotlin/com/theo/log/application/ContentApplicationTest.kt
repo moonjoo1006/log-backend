@@ -50,15 +50,10 @@ class ContentApplicationTest {
 
     private fun request(
         isbn: String? = "9788934972464",
-        startedAt: LocalDateTime = this.startedAt,
-        endedAt: LocalDateTime = this.endedAt,
         purchaseUrl: String? = null,
     ) = ContentCreateRequest(
         categoryType = CategoryType.BOOK,
         title = "사피엔스",
-        startedAt = startedAt,
-        endedAt = endedAt,
-        memo = "8월 필독서",
         isbn = isbn,
         purchaseUrl = purchaseUrl,
     )
@@ -68,27 +63,16 @@ class ContentApplicationTest {
     }
 
     @Test
-    fun `콘텐츠와 노출 스케줄을 함께 등록한다`() {
+    fun `콘텐츠를 등록해도 스케줄은 만들지 않는다`() {
         givenContentSaved()
 
         contentApplication.createContent(request())
 
-        val captor: ArgumentCaptor<Schedule> = ArgumentCaptor.forClass(Schedule::class.java)
-        verify(scheduleService).create(capture(captor))
-        assertEquals(startedAt, captor.value.startedAt)
-        assertEquals(endedAt, captor.value.endedAt)
-        assertEquals("8월 필독서", captor.value.memo)
-        assertEquals("사피엔스", captor.value.content.title)
-    }
-
-    @Test
-    fun `종료일이 시작일보다 앞서면 등록에 실패한다`() {
-        val e = assertFailsWith<BusinessException> {
-            contentApplication.createContent(request(startedAt = endedAt, endedAt = startedAt))
-        }
-
-        assertEquals(ErrorCode.INVALID_SCHEDULE_PERIOD, e.errorCode)
-        verify(contentService, never()).create(anyArg())
+        val captor: ArgumentCaptor<Content> = ArgumentCaptor.forClass(Content::class.java)
+        verify(contentService).create(capture(captor))
+        assertEquals("사피엔스", captor.value.title)
+        verify(scheduleService, never()).create(anyArg())
+        verify(scheduleService, never()).existsOverlapped(anyArg(), anyArg(), anyArg())
     }
 
     @Test
@@ -98,24 +82,27 @@ class ContentApplicationTest {
         val e = assertFailsWith<BusinessException> { contentApplication.createContent(request()) }
 
         assertEquals(ErrorCode.DUPLICATE_CONTENT, e.errorCode)
-        verify(scheduleService, never()).create(anyArg())
-    }
-
-    @Test
-    fun `기간이 겹치는 스케줄이 있으면 등록에 실패한다`() {
-        given(scheduleService.existsOverlapped(startedAt, endedAt)).willReturn(true)
-
-        val e = assertFailsWith<BusinessException> { contentApplication.createContent(request()) }
-
-        assertEquals(ErrorCode.SCHEDULE_OVERLAPPED, e.errorCode)
         verify(contentService, never()).create(anyArg())
     }
 
     private fun givenAdminContents(vararg schedules: Schedule?) {
         val rows = schedules.map { arrayOf<Any?>(it?.content ?: content(), it) }
         given(
-            contentService.findAdminContents(anyArg(), anyArg(), anyArg(), Mockito.anyInt(), Mockito.anyInt()),
+            contentService.findAdminContents(
+                anyArg(), anyArg(), Mockito.anyBoolean(), anyArg(), Mockito.anyInt(), Mockito.anyInt(),
+            ),
         ).willReturn(PageImpl(rows))
+    }
+
+    @Test
+    fun `미예약만 보기 조건을 목록 조회에 넘긴다`() {
+        givenAdminContents(null)
+
+        contentApplication.getAdminContents(null, null, true, 0, 20)
+
+        verify(contentService).findAdminContents(
+            Mockito.isNull(), Mockito.isNull(), Mockito.eq(true), anyArg(), Mockito.eq(0), Mockito.eq(20),
+        )
     }
 
     private fun content() = Content(categoryType = CategoryType.BOOK, title = "사피엔스")
@@ -133,7 +120,7 @@ class ContentApplicationTest {
             null,
         )
 
-        val items = contentApplication.getAdminContents(null, null, 0, 20).content
+        val items = contentApplication.getAdminContents(null, null, false, 0, 20).content
 
         assertEquals(
             listOf(SchedulePhase.ONGOING, SchedulePhase.UPCOMING, SchedulePhase.ENDED, SchedulePhase.NONE),
@@ -151,7 +138,7 @@ class ContentApplicationTest {
             schedule(today.atStartOfDay(), today.plusDays(6).atTime(23, 59, 59)),
         )
 
-        val item = contentApplication.getAdminContents(null, null, 0, 20).content.first()
+        val item = contentApplication.getAdminContents(null, null, false, 0, 20).content.first()
 
         assertEquals(SchedulePhase.ONGOING, item.schedulePhase)
     }
@@ -163,7 +150,7 @@ class ContentApplicationTest {
             .also { it.changeStatus(ScheduleStatus.OFF) }
         givenAdminContents(suspended)
 
-        val item = contentApplication.getAdminContents(null, null, 0, 20).content.first()
+        val item = contentApplication.getAdminContents(null, null, false, 0, 20).content.first()
 
         assertEquals(SchedulePhase.SUSPENDED, item.schedulePhase)
     }

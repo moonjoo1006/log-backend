@@ -26,8 +26,24 @@ interface ScheduleRepository : JpaRepository<Schedule, Long> {
         @Param("status") status: ScheduleStatus = ScheduleStatus.ON,
     ): Schedule?
 
-    /** 콘텐츠의 스케줄. 콘텐츠당 1건이라는 전제(등록 시 1건 생성 + ISBN unique)에 기댄다. 중단(OFF) 건도 포함. */
+    /**
+     * 콘텐츠의 스케줄. 콘텐츠당 1건이라는 전제(기간 설정에서 없을 때만 만들고 있으면 기간만 바꿈 + ISBN unique)에 기댄다.
+     * 중단(OFF) 건도 포함.
+     */
     fun findByContentId(contentId: Long): Schedule?
+
+    /** 어드민 달력용. 주어진 기간과 하루라도 겹치는 스케줄을 시작일 순으로. 달력은 중단(OFF) 건도 보여주므로 status 로 거르지 않는다. */
+    @Query(
+        """
+        SELECT s FROM Schedule s JOIN FETCH s.content
+        WHERE s.startedAt <= :endedAt AND s.endedAt >= :startedAt
+        ORDER BY s.startedAt
+        """
+    )
+    fun findOverlapping(
+        @Param("startedAt") startedAt: LocalDateTime,
+        @Param("endedAt") endedAt: LocalDateTime,
+    ): List<Schedule>
 
     /**
      * 주어진 기간과 하루라도 겹치는 노출중(ON) 스케줄이 있는지. 한 기간에는 한 권만 노출한다.
