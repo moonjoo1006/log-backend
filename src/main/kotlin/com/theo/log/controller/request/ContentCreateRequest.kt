@@ -14,6 +14,7 @@ data class ContentCreateRequest(
     val memo: String? = null,
     val description: String? = null,
     val coverImageUrl: String? = null,
+    val purchaseUrl: String? = null,
     // 책 전용
     val author: String? = null,
     val publisher: String? = null,

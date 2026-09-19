@@ -1,6 +1,7 @@
 package com.theo.log.application
 
 import com.theo.log.controller.request.ContentCreateRequest
+import com.theo.log.controller.request.PurchaseUrlUpdateRequest
 import com.theo.log.controller.request.ScheduleStatusUpdateRequest
 import com.theo.log.controller.request.ScheduleUpdateRequest
 import com.theo.log.controller.response.AdminContentDetailResponse
@@ -106,6 +107,7 @@ class ContentApplication(
             title = content.title,
             description = content.description,
             coverImageUrl = content.coverImageUrl,
+            purchaseUrl = content.purchaseUrl,
             author = content.author,
             publisher = content.publisher,
             isbn = content.isbn,
@@ -164,6 +166,12 @@ class ContentApplication(
         return scheduleResponseOf(schedule)
     }
 
+    /** 구매 링크 수정. null 을 보내면 링크를 지운다. */
+    @Transactional
+    fun updatePurchaseUrl(contentId: Long, request: PurchaseUrlUpdateRequest) {
+        contentService.getById(contentId).changePurchaseUrl(request.purchaseUrl)
+    }
+
     private fun scheduleResponseOf(schedule: Schedule) = ScheduleResponse(
         scheduleId = schedule.id,
         startedAt = schedule.startedAt,
@@ -193,6 +201,7 @@ class ContentApplication(
                 title = request.title,
                 description = request.description,
                 coverImageUrl = request.coverImageUrl,
+                purchaseUrl = request.purchaseUrl,
                 author = request.author,
                 publisher = request.publisher,
                 isbn = isbn,
@@ -220,6 +229,7 @@ class ContentApplication(
             title = content.title,
             description = content.description,
             coverImageUrl = content.coverImageUrl,
+            purchaseUrl = content.purchaseUrl,
             author = content.author,
             publisher = content.publisher,
             isbn = content.isbn,

@@ -9,6 +9,7 @@ data class SchedulePageResponse(
     val author: String?,
     val description: String?,
     val coverImageUrl: String?,
+    val purchaseUrl: String?,
     val startedAt: LocalDateTime,
     val endedAt: LocalDateTime,
     val likeCount: Long,

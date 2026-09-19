@@ -11,6 +11,7 @@ data class ScheduledContentResponse(
     val description: String?,
     val author: String?,
     val coverImageUrl: String?,
+    val purchaseUrl: String?,
     val startedAt: LocalDateTime,
     val endedAt: LocalDateTime,
     val memo: String?,

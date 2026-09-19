@@ -8,6 +8,7 @@ data class ContentDetailResponse(
     val title: String,
     val description: String?,
     val coverImageUrl: String?,
+    val purchaseUrl: String?,
     val author: String?,
     val publisher: String?,
     val isbn: String?,

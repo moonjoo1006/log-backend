@@ -2,6 +2,7 @@ package com.theo.log.controller.admin
 
 import com.theo.log.application.ContentApplication
 import com.theo.log.controller.request.ContentCreateRequest
+import com.theo.log.controller.request.PurchaseUrlUpdateRequest
 import com.theo.log.controller.request.ScheduleStatusUpdateRequest
 import com.theo.log.controller.request.ScheduleUpdateRequest
 import com.theo.log.controller.response.AdminContentDetailResponse
@@ -84,6 +85,23 @@ class AdminContentController(
         @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
     ): AdminContentDetailResponse {
         return contentApplication.getAdminDetail(contentId)
+    }
+
+    @Operation(
+        summary = "구매 링크 수정",
+        description = "앱의 구매 버튼이 여는 링크(쿠팡 파트너스 등)를 바꾼다. purchaseUrl 을 null 로 보내면 링크를 지운다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "204", description = "수정 성공"),
+        ApiResponse(responseCode = "404", description = "존재하지 않는 콘텐츠"),
+    )
+    @PutMapping("/{contentId}/purchase-url")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun updatePurchaseUrl(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+        @RequestBody request: PurchaseUrlUpdateRequest,
+    ) {
+        contentApplication.updatePurchaseUrl(contentId, request)
     }
 
     @Operation(

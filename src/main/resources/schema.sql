@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS content
     title           VARCHAR(255) NOT NULL,
     description     TEXT,
     cover_image_url VARCHAR(500),
+    purchase_url    VARCHAR(500),
     author          VARCHAR(255),
     publisher       VARCHAR(255),
     isbn            VARCHAR(20),

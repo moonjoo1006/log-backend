@@ -1,6 +1,7 @@
 package com.theo.log.application
 
 import com.theo.log.controller.request.ContentCreateRequest
+import com.theo.log.controller.request.PurchaseUrlUpdateRequest
 import com.theo.log.controller.request.ScheduleStatusUpdateRequest
 import com.theo.log.controller.request.ScheduleUpdateRequest
 import com.theo.log.domain.common.CategoryType
@@ -51,6 +52,7 @@ class ContentApplicationTest {
         isbn: String? = "9788934972464",
         startedAt: LocalDateTime = this.startedAt,
         endedAt: LocalDateTime = this.endedAt,
+        purchaseUrl: String? = null,
     ) = ContentCreateRequest(
         categoryType = CategoryType.BOOK,
         title = "사피엔스",
@@ -58,6 +60,7 @@ class ContentApplicationTest {
         endedAt = endedAt,
         memo = "8월 필독서",
         isbn = isbn,
+        purchaseUrl = purchaseUrl,
     )
 
     private fun givenContentSaved() {
@@ -262,5 +265,36 @@ class ContentApplicationTest {
         val captor: ArgumentCaptor<Content> = ArgumentCaptor.forClass(Content::class.java)
         verify(contentService).create(capture(captor))
         assertNull(captor.value.isbn)
+    }
+
+    @Test
+    fun `등록할 때 구매 링크를 함께 저장한다`() {
+        givenContentSaved()
+
+        contentApplication.createContent(request(purchaseUrl = "https://link.coupang.com/a/abc123"))
+
+        val captor: ArgumentCaptor<Content> = ArgumentCaptor.forClass(Content::class.java)
+        verify(contentService).create(capture(captor))
+        assertEquals("https://link.coupang.com/a/abc123", captor.value.purchaseUrl)
+    }
+
+    @Test
+    fun `등록된 콘텐츠의 구매 링크를 바꾼다`() {
+        val content = content()
+        given(contentService.getById(1L)).willReturn(content)
+
+        contentApplication.updatePurchaseUrl(1L, PurchaseUrlUpdateRequest("https://link.coupang.com/a/abc123"))
+
+        assertEquals("https://link.coupang.com/a/abc123", content.purchaseUrl)
+    }
+
+    @Test
+    fun `구매 링크를 null로 보내면 지운다`() {
+        val content = Content(categoryType = CategoryType.BOOK, title = "사피엔스", purchaseUrl = "https://link.coupang.com/a/abc123")
+        given(contentService.getById(1L)).willReturn(content)
+
+        contentApplication.updatePurchaseUrl(1L, PurchaseUrlUpdateRequest(null))
+
+        assertNull(content.purchaseUrl)
     }
 }
