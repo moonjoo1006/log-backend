@@ -5,6 +5,7 @@ import com.theo.log.controller.response.DraftReviewResponse
 import com.theo.log.controller.response.MyReviewResponse
 import com.theo.log.controller.response.ReviewDetailResponse
 import com.theo.log.controller.response.ReviewListItemResponse
+import com.theo.log.controller.response.ContentQuestionResponse
 import com.theo.log.controller.response.ReviewQuestionItemResponse
 import com.theo.log.controller.response.ReviewQuoteItemResponse
 import com.theo.log.controller.response.ReviewLikeResponse
@@ -18,6 +19,7 @@ import com.theo.log.domain.common.ReviewStatus
 import com.theo.log.domain.exception.BusinessException
 import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.Review
+import com.theo.log.domain.jpa.service.ContentQuestionService
 import com.theo.log.domain.jpa.service.ContentService
 import com.theo.log.domain.jpa.service.ReviewAnswerService
 import com.theo.log.domain.jpa.service.ReviewCommentService
@@ -37,6 +39,7 @@ class ReviewApplication(
     val reviewService: ReviewService,
     val reviewQuoteService: ReviewQuoteService,
     val reviewQuestionService: ReviewQuestionService,
+    val contentQuestionService: ContentQuestionService,
     val reviewAnswerService: ReviewAnswerService,
     val scheduleService: ScheduleService,
     val reviewLikeService: ReviewLikeService,
@@ -324,6 +327,9 @@ class ReviewApplication(
                 description = content.description,
             ),
             deadlineAt = schedule?.endedAt,
+            recommendedQuestions = contentQuestionService.findByContentId(contentId).map {
+                ContentQuestionResponse(id = it.id, question = it.question, sequence = it.sequence)
+            },
             draftData = draftData,
         )
     }

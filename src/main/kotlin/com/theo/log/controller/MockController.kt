@@ -21,6 +21,7 @@ import java.time.LocalDateTime
 class MockController(
     private val userRepository: UserRepository,
     private val contentRepository: ContentRepository,
+    private val contentQuestionRepository: ContentQuestionRepository,
     private val scheduleRepository: ScheduleRepository,
     private val reviewRepository: ReviewRepository,
     private val reviewQuestionRepository: ReviewQuestionRepository,
@@ -169,6 +170,7 @@ class MockController(
         reviewQuestionRepository.deleteAll()
         reviewRepository.deleteAll()
         scheduleRepository.deleteAll()
+        contentQuestionRepository.deleteAll()
         contentRepository.deleteAll()
         userRepository.deleteAll()
     }

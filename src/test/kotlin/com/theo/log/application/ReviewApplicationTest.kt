@@ -1,10 +1,13 @@
 package com.theo.log.application
 
+import com.theo.log.domain.common.CategoryType
 import com.theo.log.domain.common.ReportStatus
 import com.theo.log.domain.common.ReportTargetType
 import com.theo.log.domain.jpa.entity.Content
 import com.theo.log.domain.jpa.entity.Review
 import com.theo.log.domain.jpa.entity.User
+import com.theo.log.domain.jpa.entity.ContentQuestion
+import com.theo.log.domain.jpa.service.ContentQuestionService
 import com.theo.log.domain.jpa.service.ContentService
 import com.theo.log.domain.jpa.service.ReportService
 import com.theo.log.domain.jpa.service.ReviewAnswerService
@@ -30,16 +33,19 @@ class ReviewApplicationTest {
     private val reviewService = mock(ReviewService::class.java)
     private val reviewCommentService = mock(ReviewCommentService::class.java)
     private val reportService = mock(ReportService::class.java)
+    private val contentService = mock(ContentService::class.java)
+    private val contentQuestionService = mock(ContentQuestionService::class.java)
     private val reviewApplication = ReviewApplication(
         reviewService = reviewService,
         reviewQuoteService = mock(ReviewQuoteService::class.java),
         reviewQuestionService = mock(ReviewQuestionService::class.java),
+        contentQuestionService = contentQuestionService,
         reviewAnswerService = mock(ReviewAnswerService::class.java),
         scheduleService = mock(ScheduleService::class.java),
         reviewLikeService = mock(ReviewLikeService::class.java),
         reviewCommentService = reviewCommentService,
         userService = mock(UserService::class.java),
-        contentService = mock(ContentService::class.java),
+        contentService = contentService,
         reportService = reportService,
     )
 
@@ -104,5 +110,21 @@ class ReviewApplicationTest {
         given(review.content).willReturn(content)
         given(review.createdAt).willReturn(LocalDateTime.now())
         return review
+    }
+
+    @Test
+    fun `리뷰 작성 화면은 처음 쓰는 사용자에게도 그 책의 추천 질문을 순서대로 내려준다`() {
+        given(contentService.getById(3L)).willReturn(Content(categoryType = CategoryType.BOOK, title = "사피엔스"))
+        given(contentQuestionService.findByContentId(3L)).willReturn(
+            listOf(
+                ContentQuestion(contentId = 3L, question = "인상 깊은 장면은?", sequence = 0),
+                ContentQuestion(contentId = 3L, question = "누구에게 추천하나요?", sequence = 1),
+            )
+        )
+
+        val page = reviewApplication.getWritePage(userId = 1L, contentId = 3L)
+
+        assertEquals(listOf("인상 깊은 장면은?", "누구에게 추천하나요?"), page.recommendedQuestions.map { it.question })
+        assertEquals(null, page.draftData)
     }
 }

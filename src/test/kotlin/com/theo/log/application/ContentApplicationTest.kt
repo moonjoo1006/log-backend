@@ -1,6 +1,7 @@
 package com.theo.log.application
 
 import com.theo.log.controller.request.ContentCreateRequest
+import com.theo.log.controller.request.ContentQuestionsUpdateRequest
 import com.theo.log.controller.request.PurchaseUrlUpdateRequest
 import com.theo.log.controller.request.ScheduleStatusUpdateRequest
 import com.theo.log.controller.request.ScheduleUpdateRequest
@@ -12,6 +13,7 @@ import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.Content
 import com.theo.log.domain.jpa.entity.Schedule
 import com.theo.log.domain.jpa.service.ContentLikeService
+import com.theo.log.domain.jpa.service.ContentQuestionService
 import com.theo.log.domain.jpa.service.ContentService
 import com.theo.log.domain.jpa.service.ReviewService
 import com.theo.log.domain.jpa.service.ScheduleService
@@ -33,11 +35,13 @@ class ContentApplicationTest {
 
     private val contentService = mock(ContentService::class.java)
     private val scheduleService = mock(ScheduleService::class.java)
+    private val contentQuestionService = mock(ContentQuestionService::class.java)
     private val contentApplication = ContentApplication(
         contentService = contentService,
         reviewService = mock(ReviewService::class.java),
         contentLikeService = mock(ContentLikeService::class.java),
         scheduleService = scheduleService,
+        contentQuestionService = contentQuestionService,
     )
 
     /** Mockito matcher/captor를 Kotlin non-null 파라미터 자리에 쓰기 위한 헬퍼. */
@@ -283,5 +287,50 @@ class ContentApplicationTest {
         contentApplication.updatePurchaseUrl(1L, PurchaseUrlUpdateRequest(null))
 
         assertNull(content.purchaseUrl)
+    }
+
+    @Test
+    fun `추천 질문은 앞뒤 공백을 지우고 보낸 순서대로 저장한다`() {
+        given(contentService.getById(1L)).willReturn(content())
+        given(contentQuestionService.replaceForContent(1L, listOf("인상 깊은 장면은?", "누구에게 추천하나요?")))
+            .willReturn(emptyList())
+
+        contentApplication.replaceQuestions(1L, ContentQuestionsUpdateRequest(listOf("  인상 깊은 장면은? ", "누구에게 추천하나요?")))
+
+        verify(contentQuestionService).replaceForContent(1L, listOf("인상 깊은 장면은?", "누구에게 추천하나요?"))
+    }
+
+    @Test
+    fun `빈 추천 질문이 있으면 저장하지 않고 INVALID_CONTENT_QUESTION`() {
+        given(contentService.getById(1L)).willReturn(content())
+
+        val e = assertFailsWith<BusinessException> {
+            contentApplication.replaceQuestions(1L, ContentQuestionsUpdateRequest(listOf("질문", "   ")))
+        }
+
+        assertEquals(ErrorCode.INVALID_CONTENT_QUESTION, e.errorCode)
+        Mockito.verifyNoInteractions(contentQuestionService)
+    }
+
+    @Test
+    fun `128자를 넘는 추천 질문은 INVALID_CONTENT_QUESTION`() {
+        given(contentService.getById(1L)).willReturn(content())
+
+        val e = assertFailsWith<BusinessException> {
+            contentApplication.replaceQuestions(1L, ContentQuestionsUpdateRequest(listOf("가".repeat(129))))
+        }
+
+        assertEquals(ErrorCode.INVALID_CONTENT_QUESTION, e.errorCode)
+    }
+
+    @Test
+    fun `없는 콘텐츠의 추천 질문은 저장하지 않는다`() {
+        given(contentService.getById(1L)).willThrow(NoSuchElementException("존재하지 않는 콘텐츠입니다."))
+
+        assertFailsWith<NoSuchElementException> {
+            contentApplication.replaceQuestions(1L, ContentQuestionsUpdateRequest(listOf("질문")))
+        }
+
+        Mockito.verifyNoInteractions(contentQuestionService)
     }
 }

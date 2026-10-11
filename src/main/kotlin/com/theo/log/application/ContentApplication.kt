@@ -1,6 +1,7 @@
 package com.theo.log.application
 
 import com.theo.log.controller.request.ContentCreateRequest
+import com.theo.log.controller.request.ContentQuestionsUpdateRequest
 import com.theo.log.controller.request.PurchaseUrlUpdateRequest
 import com.theo.log.controller.request.ScheduleStatusUpdateRequest
 import com.theo.log.controller.request.ScheduleUpdateRequest
@@ -11,6 +12,7 @@ import com.theo.log.controller.response.ContentDetailResponse
 import com.theo.log.controller.response.ContentLikeResponse
 import com.theo.log.controller.response.ContentLikesResponse
 import com.theo.log.controller.response.ContentListItemResponse
+import com.theo.log.controller.response.ContentQuestionResponse
 import com.theo.log.controller.response.ContentReviewStatusResponse
 import com.theo.log.controller.response.ContentStatsResponse
 import com.theo.log.controller.response.ScheduleResponse
@@ -20,8 +22,10 @@ import com.theo.log.domain.common.ScheduleStatus
 import com.theo.log.domain.exception.BusinessException
 import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.Content
+import com.theo.log.domain.jpa.entity.ContentQuestion
 import com.theo.log.domain.jpa.entity.Schedule
 import com.theo.log.domain.jpa.service.ContentLikeService
+import com.theo.log.domain.jpa.service.ContentQuestionService
 import com.theo.log.domain.jpa.service.ContentService
 import com.theo.log.domain.jpa.service.ReviewService
 import com.theo.log.domain.jpa.service.ScheduleService
@@ -36,6 +40,7 @@ class ContentApplication(
     val reviewService: ReviewService,
     val contentLikeService: ContentLikeService,
     val scheduleService: ScheduleService,
+    val contentQuestionService: ContentQuestionService,
 ) {
 
     @Transactional(readOnly = true)
@@ -173,6 +178,26 @@ class ContentApplication(
         contentService.getById(contentId).changePurchaseUrl(request.purchaseUrl)
     }
 
+    /** 어드민: 책의 추천 질문 목록. 없는 콘텐츠면 404. */
+    @Transactional(readOnly = true)
+    fun getQuestions(contentId: Long): List<ContentQuestionResponse> {
+        contentService.getById(contentId)
+        return contentQuestionService.findByContentId(contentId).map { it.toResponse() }
+    }
+
+    /** 어드민: 책의 추천 질문을 보낸 목록으로 통째로 바꾼다. 앞뒤 공백은 지우고, 빈 문장이나 128자 초과면 400. */
+    @Transactional
+    fun replaceQuestions(contentId: Long, request: ContentQuestionsUpdateRequest): List<ContentQuestionResponse> {
+        contentService.getById(contentId)
+        val questions = request.questions.map { it.trim() }
+        if (questions.any { it.isEmpty() || it.length > QUESTION_MAX_LENGTH }) {
+            throw BusinessException(ErrorCode.INVALID_CONTENT_QUESTION)
+        }
+        return contentQuestionService.replaceForContent(contentId, questions).map { it.toResponse() }
+    }
+
+    private fun ContentQuestion.toResponse() = ContentQuestionResponse(id = id, question = question, sequence = sequence)
+
     private fun scheduleResponseOf(schedule: Schedule) = ScheduleResponse(
         scheduleId = schedule.id,
         startedAt = schedule.startedAt,
@@ -265,5 +290,10 @@ class ContentApplication(
             reviewId = review?.id,
             status = review?.status,
         )
+    }
+
+    companion object {
+        // content_question.question 컬럼 길이와 같다.
+        private const val QUESTION_MAX_LENGTH = 128
     }
 }

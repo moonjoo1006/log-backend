@@ -2,12 +2,14 @@ package com.theo.log.controller.admin
 
 import com.theo.log.application.ContentApplication
 import com.theo.log.controller.request.ContentCreateRequest
+import com.theo.log.controller.request.ContentQuestionsUpdateRequest
 import com.theo.log.controller.request.PurchaseUrlUpdateRequest
 import com.theo.log.controller.request.ScheduleStatusUpdateRequest
 import com.theo.log.controller.request.ScheduleUpdateRequest
 import com.theo.log.controller.response.AdminContentDetailResponse
 import com.theo.log.controller.response.AdminContentListItemResponse
 import com.theo.log.controller.response.ContentCreateResponse
+import com.theo.log.controller.response.ContentQuestionResponse
 import com.theo.log.controller.response.ScheduleResponse
 import com.theo.log.domain.common.CategoryType
 import com.theo.log.domain.common.SchedulePhase
@@ -141,5 +143,38 @@ class AdminContentController(
         @Valid @RequestBody request: ScheduleStatusUpdateRequest,
     ): ScheduleResponse {
         return contentApplication.updateScheduleStatus(contentId, request)
+    }
+
+    @Operation(
+        summary = "추천 질문 조회 (어드민)",
+        description = "리뷰 작성 화면에 보여줄 이 책의 추천 질문을 노출 순서대로 반환한다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "조회 성공"),
+        ApiResponse(responseCode = "404", description = "존재하지 않는 콘텐츠"),
+    )
+    @GetMapping("/{contentId}/questions")
+    fun getQuestions(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+    ): List<ContentQuestionResponse> {
+        return contentApplication.getQuestions(contentId)
+    }
+
+    @Operation(
+        summary = "추천 질문 저장 (어드민)",
+        description = "보낸 목록으로 이 책의 추천 질문을 통째로 바꾼다. 목록 순서가 노출 순서이고, 빈 목록이면 모두 지운다. " +
+            "이미 작성된 리뷰의 질문은 리뷰에 복사돼 있어 바뀌지 않는다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "저장 성공"),
+        ApiResponse(responseCode = "400", description = "빈 질문 또는 128자 초과"),
+        ApiResponse(responseCode = "404", description = "존재하지 않는 콘텐츠"),
+    )
+    @PutMapping("/{contentId}/questions")
+    fun replaceQuestions(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+        @RequestBody request: ContentQuestionsUpdateRequest,
+    ): List<ContentQuestionResponse> {
+        return contentApplication.replaceQuestions(contentId, request)
     }
 }

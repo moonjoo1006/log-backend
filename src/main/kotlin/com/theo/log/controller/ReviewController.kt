@@ -88,7 +88,7 @@ class ReviewController(
         else ResponseEntity.noContent().build()
     }
 
-    @Operation(summary = "리뷰 작성 페이지 조회", description = "책 정보·D-Day·기존 임시저장 데이터 반환")
+    @Operation(summary = "리뷰 작성 페이지 조회", description = "책 정보·D-Day·어드민이 지정한 추천 질문·기존 임시저장 데이터 반환")
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "조회 성공"),
     )

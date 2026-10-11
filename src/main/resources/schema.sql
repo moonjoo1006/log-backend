@@ -76,6 +76,19 @@ CREATE TABLE IF NOT EXISTS review_question
     KEY idx_review_question_review (review_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 책마다 리뷰 작성 화면에 보여줄 추천 질문 (어드민 관리). 답변은 review_question/review_answer 에 문장째 복사된다.
+CREATE TABLE IF NOT EXISTS content_question
+(
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    content_id BIGINT       NOT NULL,
+    question   VARCHAR(128) NOT NULL,
+    sequence   INT          NOT NULL DEFAULT 0,
+    created_at DATETIME(6)  NOT NULL,
+    updated_at DATETIME(6)  NOT NULL,
+    PRIMARY KEY (id),
+    KEY idx_content_question_content (content_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS review_answer
 (
     id                 BIGINT      NOT NULL AUTO_INCREMENT,

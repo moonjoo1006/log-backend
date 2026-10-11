@@ -5,6 +5,8 @@ import java.time.LocalDateTime
 data class ReviewWritePageResponse(
     val content: ContentInfo,
     val deadlineAt: LocalDateTime?,
+    /** 어드민이 이 책에 지정한 추천 질문. 노출 순서대로. 없으면 빈 목록. */
+    val recommendedQuestions: List<ContentQuestionResponse>,
     val draftData: DraftData?,
 ) {
     data class ContentInfo(
