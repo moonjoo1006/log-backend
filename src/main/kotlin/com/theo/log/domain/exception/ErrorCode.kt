@@ -15,4 +15,6 @@ enum class ErrorCode(val status: HttpStatus, val message: String) {
     DUPLICATE_REPORT(HttpStatus.CONFLICT, "이미 신고한 대상입니다."),
     SELF_REPORT_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "본인이 작성한 글은 신고할 수 없습니다."),
     RESTORE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "리뷰만 복구할 수 있습니다."),
+    INVALID_ADMIN_KEY(HttpStatus.UNAUTHORIZED, "어드민 키가 올바르지 않습니다."),
+    ADMIN_UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "어드민 로그인이 필요합니다."),
 }

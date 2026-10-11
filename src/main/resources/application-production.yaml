@@ -1,5 +1,5 @@
 # 운영 프로필. 실행할 때 아래 환경변수를 주입한다.
-#   필수: DB_HOST, DB_USERNAME, DB_PASSWORD, KAKAO_REST_API_KEY
+#   필수: DB_HOST, DB_USERNAME, DB_PASSWORD, KAKAO_REST_API_KEY, ADMIN_KEY
 #   선택: DB_PORT(기본 3306), DB_NAME(기본 log)
 # 필수 값이 빠지면 ${DB_HOST} 라는 글자가 그대로 주소에 들어가 DB 연결에 실패하고, 앱이 기동되지 않는다.
 spring:
@@ -17,3 +17,14 @@ spring:
 
 kakao:
   rest-api-key: ${KAKAO_REST_API_KEY}
+
+admin:
+  key: ${ADMIN_KEY}
+
+server:
+  servlet:
+    session:
+      cookie:
+        # 어드민 로그인 세션 쿠키. 운영은 HTTPS 로만 접속하므로 HTTPS 에서만 보낸다.
+        secure: true
+        same-site: lax
