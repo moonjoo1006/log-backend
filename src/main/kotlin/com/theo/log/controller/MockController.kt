@@ -117,9 +117,9 @@ class MockController(
 
         val terms = termsRepository.saveAll(
             listOf(
-                Terms(type = TermsType.AGE,     version = 1, content = "만 14세 이상 회원만 가입할 수 있습니다.",  required = true, startedAt = LocalDateTime.of(2026, 1, 1, 0, 0, 0), endedAt = LocalDateTime.of(2099, 12, 31, 23, 59, 59), sequence = 0, status = TermsStatus.ACTIVE),
-                Terms(type = TermsType.PRIVACY, version = 1, content = "개인정보 수집 및 이용에 동의합니다.",       required = true, startedAt = LocalDateTime.of(2026, 1, 1, 0, 0, 0), endedAt = LocalDateTime.of(2099, 12, 31, 23, 59, 59), sequence = 1, status = TermsStatus.ACTIVE),
-                Terms(type = TermsType.SERVICE, version = 1, content = "서비스 이용약관에 동의합니다.",             required = true, startedAt = LocalDateTime.of(2026, 1, 1, 0, 0, 0), endedAt = LocalDateTime.of(2099, 12, 31, 23, 59, 59), sequence = 2, status = TermsStatus.ACTIVE),
+                Terms(content = "만 14세 이상 회원만 가입할 수 있습니다.",  required = true, startedAt = LocalDateTime.of(2026, 1, 1, 0, 0, 0), endedAt = LocalDateTime.of(2099, 12, 31, 23, 59, 59), sequence = 0, status = TermsStatus.ACTIVE),
+                Terms(content = "개인정보 수집 및 이용에 동의합니다.",       required = true, startedAt = LocalDateTime.of(2026, 1, 1, 0, 0, 0), endedAt = LocalDateTime.of(2099, 12, 31, 23, 59, 59), sequence = 1, status = TermsStatus.ACTIVE),
+                Terms(content = "서비스 이용약관에 동의합니다.",             required = true, startedAt = LocalDateTime.of(2026, 1, 1, 0, 0, 0), endedAt = LocalDateTime.of(2099, 12, 31, 23, 59, 59), sequence = 2, status = TermsStatus.ACTIVE),
             )
         )
 

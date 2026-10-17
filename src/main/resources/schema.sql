@@ -126,9 +126,8 @@ CREATE TABLE IF NOT EXISTS content_like
 CREATE TABLE IF NOT EXISTS terms
 (
     id         BIGINT       NOT NULL AUTO_INCREMENT,
-    type       VARCHAR(16)  NOT NULL,
-    version    INT          NOT NULL,
     content    VARCHAR(128) NOT NULL,
+    url        VARCHAR(512) NULL,               -- 약관 전문 링크 (전문이 없는 약관은 NULL)
     required   TINYINT(1)   NOT NULL,
     started_at DATETIME(6)  NOT NULL,
     ended_at   DATETIME(6)  NOT NULL,

@@ -16,4 +16,6 @@ interface TermsRepository : JpaRepository<Terms, Long> {
         @Param("now") now: LocalDateTime,
         @Param("status") status: TermsStatus = TermsStatus.ACTIVE,
     ): List<Terms>
+
+    fun findAllByOrderByIdDesc(): List<Terms>
 }
