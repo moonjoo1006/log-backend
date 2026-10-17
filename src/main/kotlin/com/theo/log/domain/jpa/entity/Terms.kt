@@ -9,7 +9,7 @@ import java.time.LocalDateTime
 @Table(name = "terms")
 class Terms(
     @Column(nullable = false, length = 128)
-    val content: String,
+    val title: String,
 
     // 약관 전문 링크. 만 14세 확인처럼 전문이 없는 약관은 null.
     @Column(length = 512)

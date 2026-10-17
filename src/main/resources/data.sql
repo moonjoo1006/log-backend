@@ -60,7 +60,7 @@ INSERT INTO content_like (user_id, content_id, created_at, updated_at) VALUES
 (2, 2, NOW(), NOW());
 
 -- terms
-INSERT INTO terms (content, required, started_at, ended_at, sequence, status, created_at, updated_at) VALUES
+INSERT INTO terms (title, required, started_at, ended_at, sequence, status, created_at, updated_at) VALUES
 ('만 14세 이상 회원만 가입할 수 있습니다.',                 1, '2026-01-01 00:00:00', '2099-12-31 23:59:59', 0, 'ACTIVE', NOW(), NOW()),
 ('개인정보 수집 및 이용에 동의합니다.',                    1, '2026-01-01 00:00:00', '2099-12-31 23:59:59', 1, 'ACTIVE', NOW(), NOW()),
 ('서비스 이용약관에 동의합니다.',                          1, '2026-01-01 00:00:00', '2099-12-31 23:59:59', 2, 'ACTIVE', NOW(), NOW());

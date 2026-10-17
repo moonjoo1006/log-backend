@@ -29,7 +29,7 @@ class TermsApplicationTest {
         startedAt: LocalDateTime = LocalDateTime.now().minusDays(1),
         endedAt: LocalDateTime = LocalDateTime.now().plusDays(1),
     ) = Terms(
-        content = "서비스 이용약관에 동의합니다.",
+        title = "이용 약관",
         required = true,
         startedAt = startedAt,
         endedAt = endedAt,
@@ -41,7 +41,7 @@ class TermsApplicationTest {
         startedAt: LocalDateTime = LocalDateTime.of(2026, 11, 1, 0, 0, 0),
         endedAt: LocalDateTime = LocalDateTime.of(2099, 12, 31, 23, 59, 59),
     ) = TermsCreateRequest(
-        content = "서비스 이용약관(개정)에 동의합니다.",
+        title = "이용 약관(개정)",
         url = url,
         required = true,
         startedAt = startedAt,
@@ -65,7 +65,7 @@ class TermsApplicationTest {
 
         val response = termsApplication.createTerms(requestOf())
 
-        assertEquals("서비스 이용약관(개정)에 동의합니다.", created.single().content)
+        assertEquals("이용 약관(개정)", created.single().title)
         assertEquals(2, created.single().sequence)
         assertEquals("https://example.com/terms/service", response.url)
         assertEquals(TermsStatus.ACTIVE, response.status)

@@ -22,7 +22,7 @@ class TermsApplication(
         return termsService.findActiveTerms().map { terms ->
             TermsResponse(
                 id = terms.id,
-                content = terms.content,
+                title = terms.title,
                 url = terms.url,
                 required = terms.required,
                 sequence = terms.sequence,
@@ -47,7 +47,7 @@ class TermsApplication(
         }
         val terms = termsService.create(
             Terms(
-                content = request.content,
+                title = request.title,
                 url = request.url?.takeIf { it.isNotBlank() },
                 required = request.required,
                 startedAt = request.startedAt,
@@ -67,7 +67,7 @@ class TermsApplication(
 
     private fun adminResponseOf(terms: Terms, now: LocalDateTime) = AdminTermsListItemResponse(
         id = terms.id,
-        content = terms.content,
+        title = terms.title,
         url = terms.url,
         required = terms.required,
         startedAt = terms.startedAt,

@@ -8,7 +8,7 @@ import java.time.LocalDateTime
 data class TermsCreateRequest(
     @field:NotBlank
     @field:Size(max = 128)
-    val content: String,
+    val title: String,
     @field:Size(max = 512)
     val url: String? = null,
     val required: Boolean,

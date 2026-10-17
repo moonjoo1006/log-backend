@@ -5,7 +5,7 @@ import java.time.LocalDateTime
 
 data class AdminTermsListItemResponse(
     val id: Long,
-    val content: String,
+    val title: String,
     val url: String?,
     val required: Boolean,
     val startedAt: LocalDateTime,
