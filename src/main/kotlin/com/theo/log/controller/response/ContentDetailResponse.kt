@@ -17,4 +17,5 @@ data class ContentDetailResponse(
     val reviewCount: Long,
     val likeCount: Long,
     val averageRating: Double?,
+    val tags: List<TagResponse>,
 )

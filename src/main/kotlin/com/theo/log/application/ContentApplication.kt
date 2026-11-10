@@ -2,6 +2,7 @@ package com.theo.log.application
 
 import com.theo.log.controller.request.ContentCreateRequest
 import com.theo.log.controller.request.ContentQuestionsUpdateRequest
+import com.theo.log.controller.request.ContentTagsUpdateRequest
 import com.theo.log.controller.request.PurchaseUrlUpdateRequest
 import com.theo.log.controller.request.ScheduleStatusUpdateRequest
 import com.theo.log.controller.request.ScheduleUpdateRequest
@@ -16,6 +17,7 @@ import com.theo.log.controller.response.ContentQuestionResponse
 import com.theo.log.controller.response.ContentReviewStatusResponse
 import com.theo.log.controller.response.ContentStatsResponse
 import com.theo.log.controller.response.ScheduleResponse
+import com.theo.log.controller.response.TagResponse
 import com.theo.log.domain.common.CategoryType
 import com.theo.log.domain.common.SchedulePhase
 import com.theo.log.domain.common.ScheduleStatus
@@ -24,11 +26,14 @@ import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.Content
 import com.theo.log.domain.jpa.entity.ContentQuestion
 import com.theo.log.domain.jpa.entity.Schedule
+import com.theo.log.domain.jpa.entity.Tag
 import com.theo.log.domain.jpa.service.ContentLikeService
 import com.theo.log.domain.jpa.service.ContentQuestionService
 import com.theo.log.domain.jpa.service.ContentService
+import com.theo.log.domain.jpa.service.ContentTagService
 import com.theo.log.domain.jpa.service.ReviewService
 import com.theo.log.domain.jpa.service.ScheduleService
+import com.theo.log.domain.jpa.service.TagService
 import org.springframework.data.domain.Page
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -41,11 +46,15 @@ class ContentApplication(
     val contentLikeService: ContentLikeService,
     val scheduleService: ScheduleService,
     val contentQuestionService: ContentQuestionService,
+    val contentTagService: ContentTagService,
+    val tagService: TagService,
 ) {
 
     @Transactional(readOnly = true)
     fun getContents(category: CategoryType?, keyword: String?, page: Int, size: Int): Page<ContentListItemResponse> {
-        return contentService.findContents(category, keyword, page, size).map { content ->
+        val contents = contentService.findContents(category, keyword, page, size)
+        val tagsByContent = contentTagService.findTagsByContentIds(contents.content.map { it.id })
+        return contents.map { content ->
             ContentListItemResponse(
                 id = content.id,
                 categoryType = content.categoryType,
@@ -57,6 +66,7 @@ class ContentApplication(
                 director = content.director,
                 runtimeMinutes = content.runtimeMinutes,
                 createdAt = content.createdAt,
+                tags = tagsByContent[content.id].orEmpty().map { it.toTagResponse() },
             )
         }
     }
@@ -196,6 +206,27 @@ class ContentApplication(
         return contentQuestionService.replaceForContent(contentId, questions).map { it.toResponse() }
     }
 
+    /** 어드민: 책의 태그 목록. 붙인 순서대로 반환한다. 없는 콘텐츠면 404. */
+    @Transactional(readOnly = true)
+    fun getTags(contentId: Long): List<TagResponse> {
+        contentService.getById(contentId)
+        return contentTagService.findTagsByContentId(contentId).map { it.toTagResponse() }
+    }
+
+    /** 어드민: 책의 태그를 보낸 목록으로 통째로 바꾼다. 중복 ID 는 한 번만 붙이고, 없는 태그 ID 가 있으면 404. */
+    @Transactional
+    fun replaceTags(contentId: Long, request: ContentTagsUpdateRequest): List<TagResponse> {
+        contentService.getById(contentId)
+        val tagIds = request.tagIds.distinct()
+        if (tagService.findAllByIds(tagIds).size != tagIds.size) {
+            throw NoSuchElementException("존재하지 않는 태그입니다.")
+        }
+        contentTagService.replaceForContent(contentId, tagIds)
+        return contentTagService.findTagsByContentId(contentId).map { it.toTagResponse() }
+    }
+
+    private fun Tag.toTagResponse() = TagResponse(id = id, name = name)
+
     private fun ContentQuestion.toResponse() = ContentQuestionResponse(id = id, question = question, sequence = sequence)
 
     private fun scheduleResponseOf(schedule: Schedule) = ScheduleResponse(
@@ -250,6 +281,7 @@ class ContentApplication(
             reviewCount = reviewService.countVisibleByContent(contentId),
             likeCount = contentLikeService.countByContent(contentId),
             averageRating = reviewService.averageRatingByContent(contentId),
+            tags = contentTagService.findTagsByContentId(contentId).map { it.toTagResponse() },
         )
     }
 

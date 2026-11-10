@@ -15,4 +15,5 @@ data class ScheduledContentResponse(
     val startedAt: LocalDateTime,
     val endedAt: LocalDateTime,
     val memo: String?,
+    val tags: List<TagResponse>,
 )

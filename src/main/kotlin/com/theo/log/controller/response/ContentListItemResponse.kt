@@ -14,4 +14,5 @@ data class ContentListItemResponse(
     val director: String?,
     val runtimeMinutes: Int?,
     val createdAt: LocalDateTime,
+    val tags: List<TagResponse>,
 )

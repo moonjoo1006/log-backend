@@ -3,6 +3,7 @@ package com.theo.log.controller.admin
 import com.theo.log.application.ContentApplication
 import com.theo.log.controller.request.ContentCreateRequest
 import com.theo.log.controller.request.ContentQuestionsUpdateRequest
+import com.theo.log.controller.request.ContentTagsUpdateRequest
 import com.theo.log.controller.request.PurchaseUrlUpdateRequest
 import com.theo.log.controller.request.ScheduleStatusUpdateRequest
 import com.theo.log.controller.request.ScheduleUpdateRequest
@@ -11,6 +12,7 @@ import com.theo.log.controller.response.AdminContentListItemResponse
 import com.theo.log.controller.response.ContentCreateResponse
 import com.theo.log.controller.response.ContentQuestionResponse
 import com.theo.log.controller.response.ScheduleResponse
+import com.theo.log.controller.response.TagResponse
 import com.theo.log.domain.common.CategoryType
 import com.theo.log.domain.common.SchedulePhase
 import io.swagger.v3.oas.annotations.Operation
@@ -176,5 +178,37 @@ class AdminContentController(
         @RequestBody request: ContentQuestionsUpdateRequest,
     ): List<ContentQuestionResponse> {
         return contentApplication.replaceQuestions(contentId, request)
+    }
+
+    @Operation(
+        summary = "책 태그 조회 (어드민)",
+        description = "이 책에 붙은 태그를 붙인 순서대로 반환한다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "조회 성공"),
+        ApiResponse(responseCode = "404", description = "존재하지 않는 콘텐츠"),
+    )
+    @GetMapping("/{contentId}/tags")
+    fun getTags(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+    ): List<TagResponse> {
+        return contentApplication.getTags(contentId)
+    }
+
+    @Operation(
+        summary = "책 태그 저장 (어드민)",
+        description = "보낸 태그 ID 목록으로 이 책의 태그를 통째로 바꾼다. 목록 순서가 노출 순서이고, 빈 목록이면 모두 뗀다. " +
+            "중복 ID 는 한 번만 붙는다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "저장 성공"),
+        ApiResponse(responseCode = "404", description = "존재하지 않는 콘텐츠 또는 태그"),
+    )
+    @PutMapping("/{contentId}/tags")
+    fun replaceTags(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+        @RequestBody request: ContentTagsUpdateRequest,
+    ): List<TagResponse> {
+        return contentApplication.replaceTags(contentId, request)
     }
 }

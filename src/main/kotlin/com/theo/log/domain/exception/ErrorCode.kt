@@ -18,5 +18,6 @@ enum class ErrorCode(val status: HttpStatus, val message: String) {
     RESTORE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "리뷰만 복구할 수 있습니다."),
     INVALID_ADMIN_KEY(HttpStatus.UNAUTHORIZED, "어드민 키가 올바르지 않습니다."),
     ADMIN_UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "어드민 로그인이 필요합니다."),
+    DUPLICATE_TAG(HttpStatus.CONFLICT, "이미 등록된 태그입니다."),
     INVALID_CONTENT_QUESTION(HttpStatus.BAD_REQUEST, "추천 질문은 1~128자로 입력해야 합니다."),
 }

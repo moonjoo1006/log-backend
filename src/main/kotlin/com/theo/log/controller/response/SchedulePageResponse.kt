@@ -15,4 +15,5 @@ data class SchedulePageResponse(
     val likeCount: Long,
     val reviewCount: Long,
     val averageRating: Double?,
+    val tags: List<TagResponse>,
 )

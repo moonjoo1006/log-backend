@@ -89,6 +89,30 @@ CREATE TABLE IF NOT EXISTS content_question
     KEY idx_content_question_content (content_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS tag
+(
+    id         BIGINT      NOT NULL AUTO_INCREMENT,
+    name       VARCHAR(32) NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_tag_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 책에 붙은 태그. 책의 태그는 통째로 지우고 다시 저장하므로 id 순서가 노출 순서다
+CREATE TABLE IF NOT EXISTS content_tag
+(
+    id         BIGINT      NOT NULL AUTO_INCREMENT,
+    content_id BIGINT      NOT NULL,
+    tag_id     BIGINT      NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_content_tag (content_id, tag_id),
+    -- 태그로 책 찾기(필터·검색)와 태그 삭제용
+    KEY idx_content_tag_tag (tag_id, content_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS review_answer
 (
     id                 BIGINT      NOT NULL AUTO_INCREMENT,

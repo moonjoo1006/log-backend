@@ -2,6 +2,7 @@ package com.theo.log.application
 
 import com.theo.log.controller.request.ContentCreateRequest
 import com.theo.log.controller.request.ContentQuestionsUpdateRequest
+import com.theo.log.controller.request.ContentTagsUpdateRequest
 import com.theo.log.controller.request.PurchaseUrlUpdateRequest
 import com.theo.log.controller.request.ScheduleStatusUpdateRequest
 import com.theo.log.controller.request.ScheduleUpdateRequest
@@ -12,11 +13,14 @@ import com.theo.log.domain.exception.BusinessException
 import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.Content
 import com.theo.log.domain.jpa.entity.Schedule
+import com.theo.log.domain.jpa.entity.Tag
 import com.theo.log.domain.jpa.service.ContentLikeService
 import com.theo.log.domain.jpa.service.ContentQuestionService
 import com.theo.log.domain.jpa.service.ContentService
+import com.theo.log.domain.jpa.service.ContentTagService
 import com.theo.log.domain.jpa.service.ReviewService
 import com.theo.log.domain.jpa.service.ScheduleService
+import com.theo.log.domain.jpa.service.TagService
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.BDDMockito.given
@@ -36,12 +40,16 @@ class ContentApplicationTest {
     private val contentService = mock(ContentService::class.java)
     private val scheduleService = mock(ScheduleService::class.java)
     private val contentQuestionService = mock(ContentQuestionService::class.java)
+    private val contentTagService = mock(ContentTagService::class.java)
+    private val tagService = mock(TagService::class.java)
     private val contentApplication = ContentApplication(
         contentService = contentService,
         reviewService = mock(ReviewService::class.java),
         contentLikeService = mock(ContentLikeService::class.java),
         scheduleService = scheduleService,
         contentQuestionService = contentQuestionService,
+        contentTagService = contentTagService,
+        tagService = tagService,
     )
 
     /** Mockito matcher/captor를 Kotlin non-null 파라미터 자리에 쓰기 위한 헬퍼. */
@@ -332,5 +340,50 @@ class ContentApplicationTest {
         }
 
         Mockito.verifyNoInteractions(contentQuestionService)
+    }
+
+    @Test
+    fun `책 태그 저장 시 중복 ID 는 한 번만 붙인다`() {
+        given(contentService.getById(1L)).willReturn(Content(categoryType = CategoryType.BOOK, title = "사피엔스"))
+        given(tagService.findAllByIds(listOf(3L, 7L))).willReturn(listOf(Tag(name = "소설"), Tag(name = "에세이")))
+
+        contentApplication.replaceTags(1L, ContentTagsUpdateRequest(tagIds = listOf(3L, 7L, 3L)))
+
+        verify(contentTagService).replaceForContent(1L, listOf(3L, 7L))
+    }
+
+    @Test
+    fun `책 태그 저장 시 없는 태그 ID 가 있으면 404 예외가 나고 저장하지 않는다`() {
+        given(contentService.getById(1L)).willReturn(Content(categoryType = CategoryType.BOOK, title = "사피엔스"))
+        given(tagService.findAllByIds(listOf(3L, 99L))).willReturn(listOf(Tag(name = "소설")))
+
+        assertFailsWith<NoSuchElementException> {
+            contentApplication.replaceTags(1L, ContentTagsUpdateRequest(tagIds = listOf(3L, 99L)))
+        }
+
+        verify(contentTagService, never()).replaceForContent(Mockito.anyLong(), anyArg())
+    }
+
+    @Test
+    fun `책 상세는 붙은 태그를 함께 내려준다`() {
+        val content = Content(categoryType = CategoryType.BOOK, title = "사피엔스")
+        given(contentService.getById(1L)).willReturn(content)
+        given(contentTagService.findTagsByContentId(1L)).willReturn(listOf(Tag(name = "역사"), Tag(name = "인문")))
+
+        val response = contentApplication.getDetail(1L)
+
+        assertEquals(listOf("역사", "인문"), response.tags.map { it.name })
+    }
+
+    @Test
+    fun `콘텐츠 목록은 태그를 한 번에 모아 오고 태그 없는 책은 빈 목록이다`() {
+        val content = Content(categoryType = CategoryType.BOOK, title = "사피엔스")
+        given(contentService.findContents(null, null, 0, 20)).willReturn(PageImpl(listOf(content)))
+        given(contentTagService.findTagsByContentIds(listOf(content.id))).willReturn(emptyMap())
+
+        val page = contentApplication.getContents(null, null, 0, 20)
+
+        assertEquals(emptyList(), page.content[0].tags)
+        verify(contentTagService).findTagsByContentIds(listOf(content.id))
     }
 }

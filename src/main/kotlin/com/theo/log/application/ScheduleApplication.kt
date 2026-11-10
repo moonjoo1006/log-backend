@@ -3,7 +3,9 @@ package com.theo.log.application
 import com.theo.log.controller.response.AdminScheduleListItemResponse
 import com.theo.log.controller.response.SchedulePageResponse
 import com.theo.log.controller.response.ScheduledContentResponse
+import com.theo.log.controller.response.TagResponse
 import com.theo.log.domain.jpa.service.ContentLikeService
+import com.theo.log.domain.jpa.service.ContentTagService
 import com.theo.log.domain.jpa.service.ReviewService
 import com.theo.log.domain.jpa.service.ScheduleService
 import org.springframework.data.domain.Page
@@ -15,10 +17,13 @@ class ScheduleApplication(
     val scheduleService: ScheduleService,
     val reviewService: ReviewService,
     val contentLikeService: ContentLikeService,
+    val contentTagService: ContentTagService,
 ) {
 
     fun getCurrentSchedules(): List<ScheduledContentResponse> {
-        return scheduleService.findCurrentSchedules().map { schedule ->
+        val schedules = scheduleService.findCurrentSchedules()
+        val tagsByContent = tagsByContentOf(schedules.map { it.content.id })
+        return schedules.map { schedule ->
             ScheduledContentResponse(
                 scheduleId = schedule.id,
                 contentId = schedule.content.id,
@@ -31,12 +36,15 @@ class ScheduleApplication(
                 startedAt = schedule.startedAt,
                 endedAt = schedule.endedAt,
                 memo = schedule.memo,
+                tags = tagsByContent[schedule.content.id].orEmpty(),
             )
         }
     }
 
     fun getSchedules(page: Int, size: Int): Page<SchedulePageResponse> {
-        return scheduleService.findSchedules(page, size).map { schedule ->
+        val schedules = scheduleService.findSchedules(page, size)
+        val tagsByContent = tagsByContentOf(schedules.content.map { it.content.id })
+        return schedules.map { schedule ->
             val contentId = schedule.content.id
             SchedulePageResponse(
                 scheduleId = schedule.id,
@@ -51,8 +59,14 @@ class ScheduleApplication(
                 likeCount = contentLikeService.countByContent(contentId),
                 reviewCount = reviewService.countVisibleByContent(contentId),
                 averageRating = reviewService.averageRatingByContent(contentId),
+                tags = tagsByContent[contentId].orEmpty(),
             )
         }
+    }
+
+    private fun tagsByContentOf(contentIds: List<Long>): Map<Long, List<TagResponse>> {
+        return contentTagService.findTagsByContentIds(contentIds)
+            .mapValues { (_, tags) -> tags.map { TagResponse(id = it.id, name = it.name) } }
     }
 
     /**
