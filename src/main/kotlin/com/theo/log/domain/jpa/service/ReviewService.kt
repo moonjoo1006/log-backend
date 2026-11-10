@@ -24,9 +24,10 @@ class ReviewService(val reviewRepository: ReviewRepository) {
         return reviewRepository.countVisibleByContentIdAndStatus(contentId, ReviewStatus.PUBLISHED)
     }
 
+    /** 작성 완료(PUBLISHED) 리뷰만 평균에 넣는다. 임시저장·삭제·신고로 가린 리뷰는 뺀다. */
     @Transactional(readOnly = true)
     fun averageRatingByContent(contentId: Long): Double? {
-        return reviewRepository.averageRatingByContentId(contentId)
+        return reviewRepository.averageRatingByContentId(contentId, ReviewStatus.PUBLISHED)
     }
 
     @Transactional(readOnly = true)

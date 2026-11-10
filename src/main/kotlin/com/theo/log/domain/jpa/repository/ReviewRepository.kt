@@ -39,8 +39,11 @@ interface ReviewRepository : JpaRepository<Review, Long> {
         @Param("status") status: ReviewStatus,
     ): Long
 
-    @Query("SELECT AVG(r.rating) FROM Review r WHERE r.content.id = :contentId AND r.rating IS NOT NULL")
-    fun averageRatingByContentId(@Param("contentId") contentId: Long): Double?
+    @Query("SELECT AVG(r.rating) FROM Review r WHERE r.content.id = :contentId AND r.status = :status AND r.rating IS NOT NULL")
+    fun averageRatingByContentId(
+        @Param("contentId") contentId: Long,
+        @Param("status") status: ReviewStatus,
+    ): Double?
 
     fun findByUser_IdAndContent_IdAndStatusIn(userId: Long, contentId: Long, statuses: List<ReviewStatus>): Review?
 
