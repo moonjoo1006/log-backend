@@ -45,6 +45,9 @@ interface ReviewRepository : JpaRepository<Review, Long> {
         @Param("status") status: ReviewStatus,
     ): Double?
 
+    /** 탈퇴 정리용. 상태와 무관하게 그 유저의 리뷰 전부. */
+    fun findByUser_Id(userId: Long): List<Review>
+
     fun findByUser_IdAndContent_IdAndStatusIn(userId: Long, contentId: Long, statuses: List<ReviewStatus>): Review?
 
     /** 본인 목록·임시저장용. 신고된 리뷰도 작성자에게는 보여준다(isReported로 표시). */

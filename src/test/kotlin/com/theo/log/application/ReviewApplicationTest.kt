@@ -54,6 +54,7 @@ class ReviewApplicationTest {
         val owner = mock(User::class.java)
         given(owner.id).willReturn(1L)
         val review = mock(Review::class.java)
+        given(review.id).willReturn(10L)
         given(review.user).willReturn(owner)
         given(reviewService.getById(10L)).willReturn(review)
 
@@ -62,6 +63,24 @@ class ReviewApplicationTest {
         verify(reportService).deleteByTarget(ReportTargetType.REVIEW, 10L)
         // 댓글에 달린 신고는 댓글 삭제 쪽에서 처리한다
         verify(reviewCommentService).deleteByReview(10L)
+    }
+
+    @Test
+    fun `유저 리뷰 일괄 삭제는 상태와 무관하게 그 유저의 리뷰를 딸린 데이터와 함께 지운다`() {
+        val draft = mock(Review::class.java)
+        given(draft.id).willReturn(10L)
+        val published = mock(Review::class.java)
+        given(published.id).willReturn(11L)
+        given(reviewService.findAllByUser(1L)).willReturn(listOf(draft, published))
+
+        reviewApplication.deleteAllByUser(1L)
+
+        verify(reviewCommentService).deleteByReview(10L)
+        verify(reviewCommentService).deleteByReview(11L)
+        verify(reportService).deleteByTarget(ReportTargetType.REVIEW, 10L)
+        verify(reportService).deleteByTarget(ReportTargetType.REVIEW, 11L)
+        verify(reviewService).delete(draft)
+        verify(reviewService).delete(published)
     }
 
     @Test

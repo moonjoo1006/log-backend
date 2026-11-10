@@ -32,4 +32,10 @@ class ReviewCommentLikeService(val reviewCommentLikeRepository: ReviewCommentLik
         if (commentIds.isEmpty()) return
         reviewCommentLikeRepository.deleteByCommentIdIn(commentIds)
     }
+
+    /** 탈퇴 정리용. 그 유저가 누른 댓글 좋아요를 지운다. */
+    @Transactional
+    fun deleteByUser(userId: Long) {
+        reviewCommentLikeRepository.deleteByUserId(userId)
+    }
 }

@@ -30,6 +30,12 @@ class ReviewService(val reviewRepository: ReviewRepository) {
         return reviewRepository.averageRatingByContentId(contentId, ReviewStatus.PUBLISHED)
     }
 
+    /** 탈퇴 정리용. 상태와 무관하게 그 유저의 리뷰 전부. */
+    @Transactional(readOnly = true)
+    fun findAllByUser(userId: Long): List<Review> {
+        return reviewRepository.findByUser_Id(userId)
+    }
+
     @Transactional(readOnly = true)
     fun findDraftsByUser(userId: Long): List<Review> {
         return reviewRepository.findByUserIdAndStatus(userId, ReviewStatus.DRAFT)

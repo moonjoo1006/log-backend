@@ -46,4 +46,10 @@ class ReviewLikeService(val reviewLikeRepository: ReviewLikeRepository) {
     fun deleteByReview(reviewId: Long) {
         reviewLikeRepository.deleteByReviewId(reviewId)
     }
+
+    /** 탈퇴 정리용. 그 유저가 누른 리뷰 좋아요를 지운다. */
+    @Transactional
+    fun deleteByUser(userId: Long) {
+        reviewLikeRepository.deleteByUserId(userId)
+    }
 }

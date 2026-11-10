@@ -390,13 +390,23 @@ class ReviewApplication(
         if (review.user.id != userId) {
             throw BusinessException(ErrorCode.REVIEW_ACCESS_DENIED)
         }
+        deleteWithChildren(review)
+    }
+
+    /** 탈퇴 정리용. 그 유저의 리뷰를 상태와 무관하게 전부, 딸린 데이터와 함께 지운다. */
+    @Transactional
+    fun deleteAllByUser(userId: Long) {
+        reviewService.findAllByUser(userId).forEach { deleteWithChildren(it) }
+    }
+
+    private fun deleteWithChildren(review: Review) {
         // 댓글에 달린 신고는 reviewCommentService.deleteByReview가 함께 지운다
-        reviewCommentService.deleteByReview(reviewId)
-        reviewLikeService.deleteByReview(reviewId)
-        reviewAnswerService.deleteByReview(reviewId)
-        reviewQuestionService.deleteByReview(reviewId)
-        reviewQuoteService.deleteByReview(reviewId)
-        reportService.deleteByTarget(ReportTargetType.REVIEW, reviewId)
+        reviewCommentService.deleteByReview(review.id)
+        reviewLikeService.deleteByReview(review.id)
+        reviewAnswerService.deleteByReview(review.id)
+        reviewQuestionService.deleteByReview(review.id)
+        reviewQuoteService.deleteByReview(review.id)
+        reportService.deleteByTarget(ReportTargetType.REVIEW, review.id)
         reviewService.delete(review)
     }
 }

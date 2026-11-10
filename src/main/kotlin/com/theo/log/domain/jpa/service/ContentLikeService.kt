@@ -33,4 +33,10 @@ class ContentLikeService(val contentLikeRepository: ContentLikeRepository) {
     fun countByContent(contentId: Long): Long {
         return contentLikeRepository.countByContentId(contentId)
     }
+
+    /** 탈퇴 정리용. 그 유저가 누른 콘텐츠 좋아요를 지운다. */
+    @Transactional
+    fun deleteByUser(userId: Long) {
+        contentLikeRepository.deleteByUserId(userId)
+    }
 }

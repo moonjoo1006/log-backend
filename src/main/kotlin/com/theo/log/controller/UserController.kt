@@ -68,14 +68,13 @@ class UserController(
         return userApplication.updateMe(userId, request)
     }
 
-    @Operation(summary = "회원 탈퇴", description = "X-User-Id로 로그인 유저 본인을 탈퇴 처리합니다(소프트 삭제).")
+    @Operation(summary = "회원 탈퇴", description = "X-User-Id로 로그인 유저 본인을 탈퇴 처리합니다. 회원 정보는 마스킹하고, 작성한 리뷰·댓글과 누른 좋아요는 삭제합니다.")
     @ApiResponses(
-        ApiResponse(responseCode = "204", description = "탈퇴 성공"),
+        ApiResponse(responseCode = "200", description = "탈퇴 성공"),
         ApiResponse(responseCode = "404", description = "존재하지 않는 유저"),
         ApiResponse(responseCode = "409", description = "이미 탈퇴한 유저"),
     )
     @DeleteMapping("/me")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
     fun withdraw(
         @RequestHeader("X-User-Id") userId: Long,
     ) {

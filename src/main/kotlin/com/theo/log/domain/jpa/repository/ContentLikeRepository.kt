@@ -13,5 +13,7 @@ interface ContentLikeRepository : JpaRepository<ContentLike, Long> {
 
     fun deleteByUserIdAndContentId(userId: Long, contentId: Long)
 
+    fun deleteByUserId(userId: Long)
+
     fun countByContentId(contentId: Long): Long
 }

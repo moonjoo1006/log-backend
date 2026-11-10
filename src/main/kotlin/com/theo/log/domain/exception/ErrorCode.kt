@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus
 
 enum class ErrorCode(val status: HttpStatus, val message: String) {
     DUPLICATE_USER(HttpStatus.CONFLICT, "이미 가입된 유저입니다."),
+    DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
     ALREADY_WITHDRAWN(HttpStatus.CONFLICT, "이미 탈퇴한 유저입니다."),
     DUPLICATE_CONTENT(HttpStatus.CONFLICT, "이미 등록된 책입니다."),
     INVALID_SCHEDULE_PERIOD(HttpStatus.BAD_REQUEST, "종료일은 시작일보다 뒤여야 합니다."),

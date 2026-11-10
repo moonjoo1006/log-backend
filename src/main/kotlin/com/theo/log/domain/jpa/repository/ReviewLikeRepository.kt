@@ -15,6 +15,8 @@ interface ReviewLikeRepository : JpaRepository<ReviewLike, Long> {
 
     fun deleteByReviewId(reviewId: Long)
 
+    fun deleteByUserId(userId: Long)
+
     fun countByReviewId(reviewId: Long): Long
 
     /** [reviewId, 좋아요 수] 목록. 좋아요가 0인 리뷰는 결과에 없다. */

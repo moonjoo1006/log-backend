@@ -91,4 +91,15 @@ class ReviewCommentService(
         reportService.deleteByTargets(ReportTargetType.COMMENT, commentIds)
         reviewCommentRepository.deleteByReviewId(reviewId)
     }
+
+    /** 탈퇴 정리용. 그 유저가 쓴 댓글을 좋아요·신고와 함께 지운다. */
+    @Transactional
+    fun deleteByUser(userId: Long) {
+        val comments = reviewCommentRepository.findByUser_Id(userId)
+        if (comments.isEmpty()) return
+        val commentIds = comments.map { it.id }
+        reviewCommentLikeService.deleteByComments(commentIds)
+        reportService.deleteByTargets(ReportTargetType.COMMENT, commentIds)
+        reviewCommentRepository.deleteAll(comments)
+    }
 }

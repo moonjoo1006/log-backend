@@ -58,4 +58,27 @@ class ReviewCommentServiceTest {
 
         verify(reportService).deleteByTargets(ReportTargetType.COMMENT, listOf(5L))
     }
+
+    @Test
+    fun `유저가 쓴 댓글을 지우면 그 댓글의 좋아요와 신고도 함께 지운다`() {
+        val comment = mock(ReviewComment::class.java)
+        given(comment.id).willReturn(7L)
+        val comments = listOf(comment)
+        given(reviewCommentRepository.findByUser_Id(1L)).willReturn(comments)
+
+        reviewCommentService.deleteByUser(1L)
+
+        verify(reviewCommentLikeService).deleteByComments(listOf(7L))
+        verify(reportService).deleteByTargets(ReportTargetType.COMMENT, listOf(7L))
+        verify(reviewCommentRepository).deleteAll(comments)
+    }
+
+    @Test
+    fun `유저가 쓴 댓글이 없으면 아무것도 지우지 않는다`() {
+        given(reviewCommentRepository.findByUser_Id(1L)).willReturn(emptyList())
+
+        reviewCommentService.deleteByUser(1L)
+
+        verifyNoInteractions(reviewCommentLikeService, reportService)
+    }
 }

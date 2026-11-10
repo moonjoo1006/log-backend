@@ -13,5 +13,7 @@ interface ReviewCommentLikeRepository : JpaRepository<ReviewCommentLike, Long> {
 
     fun deleteByCommentIdIn(commentIds: List<Long>)
 
+    fun deleteByUserId(userId: Long)
+
     fun countByCommentId(commentId: Long): Long
 }

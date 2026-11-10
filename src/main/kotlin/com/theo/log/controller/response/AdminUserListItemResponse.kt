@@ -12,6 +12,6 @@ data class AdminUserListItemResponse(
     /** 탈퇴한 회원은 null. */
     val email: String?,
     val profileImageUrl: String?,
-    /** 최초 가입 시각. 탈퇴 후 재가입해도 바뀌지 않는다. */
+    /** 가입 시각. 탈퇴 후 재가입하면 새 회원(새 id)으로 따로 집계된다. */
     val createdAt: LocalDateTime,
 )

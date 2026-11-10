@@ -18,6 +18,8 @@ interface ReviewCommentRepository : JpaRepository<ReviewComment, Long> {
 
     fun deleteByReviewId(reviewId: Long)
 
+    fun findByUser_Id(userId: Long): List<ReviewComment>
+
     @Query(
         value = "SELECT c FROM ReviewComment c JOIN FETCH c.user WHERE c.reviewId = :reviewId AND c.status = :status",
         countQuery = "SELECT COUNT(c) FROM ReviewComment c WHERE c.reviewId = :reviewId AND c.status = :status",

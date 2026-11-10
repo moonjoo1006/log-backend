@@ -7,7 +7,8 @@ import jakarta.persistence.*
 @Entity
 @Table(name = "users")
 class User(
-    @Column(nullable = false, unique = true)
+    /** 탈퇴 후 재가입하면 같은 appUserId로 새 행(새 id)이 생기므로 유니크가 아니다. */
+    @Column(nullable = false)
     val appUserId: Long,
 
     @Column(nullable = false, length = 32)
@@ -28,13 +29,6 @@ class User(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
-
-    fun reJoin(nickname: String, email: String?, profileImageUrl: String?) {
-        this.nickname = nickname
-        this.email = email
-        this.profileImageUrl = profileImageUrl
-        this.status = UserStatus.JOIN
-    }
 
     /** null인 항목은 기존 값을 유지한다. */
     fun updateProfile(nickname: String?, profileImageUrl: String?) {
