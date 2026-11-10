@@ -21,6 +21,13 @@ kakao:
 admin:
   key: ${ADMIN_KEY}
 
+# 운영에서는 API 문서(Swagger UI·OpenAPI JSON)를 열지 않는다. 문서는 로컬에서 본다.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 server:
   servlet:
     session:
