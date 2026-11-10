@@ -2,6 +2,7 @@ package com.theo.log.application
 
 import com.theo.log.controller.request.TermsCreateRequest
 import com.theo.log.controller.request.TermsStatusUpdateRequest
+import com.theo.log.controller.request.TermsUpdateRequest
 import com.theo.log.controller.response.AdminTermsListItemResponse
 import com.theo.log.controller.response.TermsResponse
 import com.theo.log.domain.common.TermsStatus
@@ -36,15 +37,9 @@ class TermsApplication(
         return termsService.findAll().map { adminResponseOf(it, now) }
     }
 
-    /**
-     * 약관 등록. 이미 동의받은 약관 행은 고치지 않는다 — 문구를 바꾸려면 새로 등록하고 옛 약관을 사용안함으로 돌린다.
-     * 그래야 terms_agreement 가 가리키는 문구가 동의 당시 그대로 남는다.
-     */
     @Transactional
     fun createTerms(request: TermsCreateRequest): AdminTermsListItemResponse {
-        if (!request.startedAt.isBefore(request.endedAt)) {
-            throw BusinessException(ErrorCode.INVALID_TERMS_PERIOD)
-        }
+        validatePeriod(request.startedAt, request.endedAt)
         val terms = termsService.create(
             Terms(
                 title = request.title,
@@ -58,11 +53,35 @@ class TermsApplication(
         return adminResponseOf(terms, LocalDateTime.now())
     }
 
+    /**
+     * 제목·URL·기간·순서 수정. terms_agreement 는 약관 id 만 가리키므로, 제목·URL 을 바꾸면 이미 동의한 사람의 기록도
+     * 바뀐 값을 가리킨다. 오타 수정용이고, 내용이 바뀐 개정은 새로 등록하고 옛 약관을 사용안함으로 돌린다.
+     */
+    @Transactional
+    fun updateTerms(termsId: Long, request: TermsUpdateRequest): AdminTermsListItemResponse {
+        validatePeriod(request.startedAt, request.endedAt)
+        val terms = termsService.getById(termsId)
+        terms.update(
+            title = request.title,
+            url = request.url?.takeIf { it.isNotBlank() },
+            startedAt = request.startedAt,
+            endedAt = request.endedAt,
+            sequence = request.sequence,
+        )
+        return adminResponseOf(terms, LocalDateTime.now())
+    }
+
     @Transactional
     fun updateTermsStatus(termsId: Long, request: TermsStatusUpdateRequest): AdminTermsListItemResponse {
         val terms = termsService.getById(termsId)
         terms.changeStatus(request.status)
         return adminResponseOf(terms, LocalDateTime.now())
+    }
+
+    private fun validatePeriod(startedAt: LocalDateTime, endedAt: LocalDateTime) {
+        if (!startedAt.isBefore(endedAt)) {
+            throw BusinessException(ErrorCode.INVALID_TERMS_PERIOD)
+        }
     }
 
     private fun adminResponseOf(terms: Terms, now: LocalDateTime) = AdminTermsListItemResponse(

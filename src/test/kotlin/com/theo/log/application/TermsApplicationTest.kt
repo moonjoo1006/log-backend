@@ -2,6 +2,7 @@ package com.theo.log.application
 
 import com.theo.log.controller.request.TermsCreateRequest
 import com.theo.log.controller.request.TermsStatusUpdateRequest
+import com.theo.log.controller.request.TermsUpdateRequest
 import com.theo.log.domain.common.TermsStatus
 import com.theo.log.domain.exception.BusinessException
 import com.theo.log.domain.exception.ErrorCode
@@ -90,6 +91,60 @@ class TermsApplicationTest {
 
         assertEquals(ErrorCode.INVALID_TERMS_PERIOD, e.errorCode)
         verify(termsService, never()).create(anyArg())
+    }
+
+    @Test
+    fun `수정하면 제목·URL·기간·순서가 바뀌고 필수 여부와 상태는 그대로다`() {
+        val terms = termsOf()
+        given(termsService.getById(1L)).willReturn(terms)
+        val startedAt = LocalDateTime.of(2026, 11, 1, 0, 0, 0)
+        val endedAt = LocalDateTime.of(2099, 12, 31, 23, 59, 59)
+
+        val response = termsApplication.updateTerms(
+            1L,
+            TermsUpdateRequest(
+                title = "이용 약관(오타 수정)",
+                url = "https://example.com/terms/v2",
+                startedAt = startedAt,
+                endedAt = endedAt,
+                sequence = 5,
+            ),
+        )
+
+        assertEquals("이용 약관(오타 수정)", terms.title)
+        assertEquals("https://example.com/terms/v2", terms.url)
+        assertEquals(startedAt, terms.startedAt)
+        assertEquals(endedAt, terms.endedAt)
+        assertEquals(5, terms.sequence)
+        assertEquals(true, response.required)
+        assertEquals(TermsStatus.ACTIVE, response.status)
+    }
+
+    @Test
+    fun `수정할 때 빈 url 을 보내면 링크를 지운다`() {
+        val terms = termsOf().also { it.url = "https://example.com/old" }
+        given(termsService.getById(1L)).willReturn(terms)
+
+        termsApplication.updateTerms(
+            1L,
+            TermsUpdateRequest(title = "이용 약관", url = " ", startedAt = terms.startedAt, endedAt = terms.endedAt),
+        )
+
+        assertNull(terms.url)
+    }
+
+    @Test
+    fun `종료일이 시작일보다 앞서거나 같으면 수정을 거절하고 값을 바꾸지 않는다`() {
+        val terms = termsOf()
+        given(termsService.getById(1L)).willReturn(terms)
+        val same = LocalDateTime.of(2026, 11, 1, 0, 0, 0)
+
+        val e = assertThrows<BusinessException> {
+            termsApplication.updateTerms(1L, TermsUpdateRequest(title = "바뀐 제목", startedAt = same, endedAt = same))
+        }
+
+        assertEquals(ErrorCode.INVALID_TERMS_PERIOD, e.errorCode)
+        assertEquals("이용 약관", terms.title)
     }
 
     @Test

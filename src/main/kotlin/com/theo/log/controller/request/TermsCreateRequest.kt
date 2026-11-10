@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
-/** 약관 등록. 문구를 바꿀 때도 새로 등록하고 옛 약관은 사용안함으로 돌린다. */
+/** 약관 등록. */
 data class TermsCreateRequest(
     @field:NotBlank
     @field:Size(max = 128)

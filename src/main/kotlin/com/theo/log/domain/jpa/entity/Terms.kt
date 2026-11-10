@@ -9,23 +9,23 @@ import java.time.LocalDateTime
 @Table(name = "terms")
 class Terms(
     @Column(nullable = false, length = 128)
-    val title: String,
+    var title: String,
 
     // 약관 전문 링크. 만 14세 확인처럼 전문이 없는 약관은 null.
     @Column(length = 512)
-    val url: String? = null,
+    var url: String? = null,
 
     @Column(nullable = false)
     val required: Boolean,
 
     @Column(nullable = false)
-    val startedAt: LocalDateTime,
+    var startedAt: LocalDateTime,
 
     @Column
-    val endedAt: LocalDateTime,
+    var endedAt: LocalDateTime,
 
     @Column(nullable = false)
-    val sequence: Int = 0,
+    var sequence: Int = 0,
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -35,6 +35,14 @@ class Terms(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
+
+    fun update(title: String, url: String?, startedAt: LocalDateTime, endedAt: LocalDateTime, sequence: Int) {
+        this.title = title
+        this.url = url
+        this.startedAt = startedAt
+        this.endedAt = endedAt
+        this.sequence = sequence
+    }
 
     fun changeStatus(status: TermsStatus) {
         this.status = status
