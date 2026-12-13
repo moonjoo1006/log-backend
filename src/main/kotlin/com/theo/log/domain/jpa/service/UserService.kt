@@ -42,6 +42,12 @@ class UserService(val userRepository: UserRepository) {
     }
 
     @Transactional(readOnly = true)
+    fun findAllByIds(ids: List<Long>): List<User> {
+        if (ids.isEmpty()) return emptyList()
+        return userRepository.findAllById(ids)
+    }
+
+    @Transactional(readOnly = true)
     fun findUsers(page: Int, size: Int): Page<User> {
         val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"))
         return userRepository.findAll(pageable)

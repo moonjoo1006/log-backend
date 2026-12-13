@@ -12,6 +12,8 @@ import com.theo.log.domain.jpa.entity.User
 import com.theo.log.domain.jpa.service.ReportService
 import com.theo.log.domain.jpa.service.ReviewCommentService
 import com.theo.log.domain.jpa.service.ReviewService
+import com.theo.log.domain.jpa.service.UserService
+import com.theo.log.domain.common.UserStatus
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito
@@ -27,7 +29,8 @@ class ReportApplicationTest {
     private val reportService = mock(ReportService::class.java)
     private val reviewService = mock(ReviewService::class.java)
     private val reviewCommentService = mock(ReviewCommentService::class.java)
-    private val reportApplication = ReportApplication(reportService, reviewService, reviewCommentService)
+    private val userService = mock(UserService::class.java)
+    private val reportApplication = ReportApplication(reportService, reviewService, reviewCommentService, userService)
 
     private val reporterId = 1L
     private val request = ReportCreateRequest(reason = ReportReason.SPAM)
@@ -152,6 +155,74 @@ class ReportApplicationTest {
         given(reportService.existsReport(reporterId, ReportTargetType.REVIEW, 10L)).willReturn(true)
 
         val e = assertFailsWith<BusinessException> { reportApplication.reportReview(10L, reporterId, request) }
+
+        assertEquals(ErrorCode.DUPLICATE_REPORT, e.errorCode)
+    }
+
+    private fun givenUser(
+        userId: Long,
+        status: UserStatus = UserStatus.JOIN,
+        profileImageUrl: String? = "https://example.com/p.jpg",
+    ) {
+        val user = mock(User::class.java)
+        given(user.id).willReturn(userId)
+        given(user.nickname).willReturn("문제닉네임")
+        given(user.status).willReturn(status)
+        given(user.profileImageUrl).willReturn(profileImageUrl)
+        given(userService.getById(userId)).willReturn(user)
+    }
+
+    @Test
+    fun `회원을 신고하면 USER 타입으로 닉네임·프로필 스냅샷과 함께 저장된다`() {
+        givenUser(userId = 30L)
+        val saved = givenSavedReport()
+
+        reportApplication.reportUser(30L, reporterId, request)
+
+        val report = assertNotNull(saved())
+        assertEquals(ReportTargetType.USER, report.targetType)
+        assertEquals(30L, report.targetId)
+        assertEquals(30L, report.targetOwnerId)
+        // 탈퇴하면 닉네임·프로필이 마스킹되므로 접수 시점 값을 남긴다
+        assertEquals("닉네임: 문제닉네임\n프로필 이미지: https://example.com/p.jpg", report.targetSnapshot)
+    }
+
+    @Test
+    fun `프로필 이미지가 없으면 스냅샷에 닉네임만 남는다`() {
+        givenUser(userId = 30L, profileImageUrl = null)
+        val saved = givenSavedReport()
+
+        reportApplication.reportUser(30L, reporterId, request)
+
+        assertEquals("닉네임: 문제닉네임", assertNotNull(saved()).targetSnapshot)
+    }
+
+    @Test
+    fun `본인은 신고할 수 없다`() {
+        givenUser(userId = reporterId)
+
+        val e = assertFailsWith<BusinessException> { reportApplication.reportUser(reporterId, reporterId, request) }
+
+        assertEquals(ErrorCode.SELF_REPORT_NOT_ALLOWED, e.errorCode)
+        verifyNoInteractions(reportService)
+    }
+
+    @Test
+    fun `탈퇴한 회원은 신고할 수 없다`() {
+        givenUser(userId = 30L, status = UserStatus.WITHDRAW)
+
+        val e = assertFailsWith<BusinessException> { reportApplication.reportUser(30L, reporterId, request) }
+
+        assertEquals(ErrorCode.ALREADY_WITHDRAWN, e.errorCode)
+        verifyNoInteractions(reportService)
+    }
+
+    @Test
+    fun `이미 신고한 회원은 다시 신고할 수 없다`() {
+        givenUser(userId = 30L)
+        given(reportService.existsReport(reporterId, ReportTargetType.USER, 30L)).willReturn(true)
+
+        val e = assertFailsWith<BusinessException> { reportApplication.reportUser(30L, reporterId, request) }
 
         assertEquals(ErrorCode.DUPLICATE_REPORT, e.errorCode)
     }

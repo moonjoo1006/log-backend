@@ -9,9 +9,11 @@ import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.Report
 import com.theo.log.domain.jpa.entity.Review
 import com.theo.log.domain.jpa.entity.ReviewComment
+import com.theo.log.domain.jpa.entity.User
 import com.theo.log.domain.jpa.service.ReportService
 import com.theo.log.domain.jpa.service.ReviewCommentService
 import com.theo.log.domain.jpa.service.ReviewService
+import com.theo.log.domain.jpa.service.UserService
 import org.springframework.data.domain.Page
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -27,6 +29,7 @@ class AdminReportApplication(
     val reportService: ReportService,
     val reviewService: ReviewService,
     val reviewCommentService: ReviewCommentService,
+    val userService: UserService,
 ) {
 
     @Transactional(readOnly = true)
@@ -51,6 +54,9 @@ class AdminReportApplication(
             // 댓글은 가리지 않고 지운다. 판정 근거는 신고 행의 원문 스냅샷에 남는다.
             ReportTargetType.COMMENT ->
                 reviewCommentService.deleteById(report.targetId)
+
+            // 회원 신고는 기록만 남긴다. 제재는 운영자가 별도로 판단한다.
+            ReportTargetType.USER -> Unit
         }
         processTogether(report, ReportStatus.PENDING, ReportStatus.ACCEPTED, memo)
     }
@@ -92,9 +98,11 @@ class AdminReportApplication(
         val idsByType = reports.groupBy({ it.targetType }, { it.targetId })
         val reviews = reviewService.findAllByIds(idsByType[ReportTargetType.REVIEW].orEmpty().distinct())
         val comments = reviewCommentService.findAllByIds(idsByType[ReportTargetType.COMMENT].orEmpty().distinct())
+        val users = userService.findAllByIds(idsByType[ReportTargetType.USER].orEmpty().distinct())
         return buildMap {
             reviews.forEach { put(ReportTargetType.REVIEW to it.id, it) }
             comments.forEach { put(ReportTargetType.COMMENT to it.id, it) }
+            users.forEach { put(ReportTargetType.USER to it.id, it) }
         }
     }
 
@@ -128,6 +136,7 @@ class AdminReportApplication(
             targetContent = when (target) {
                 is Review -> target.shortComment ?: target.comment
                 is ReviewComment -> target.content
+                is User -> target.nickname
                 else -> null
             },
             targetSnapshot = report.targetSnapshot,
@@ -135,11 +144,13 @@ class AdminReportApplication(
             targetAuthorNickname = when (target) {
                 is Review -> target.user.nickname
                 is ReviewComment -> target.user.nickname
+                is User -> target.nickname
                 else -> null
             },
             targetStatus = when (target) {
                 is Review -> target.status.name
                 is ReviewComment -> target.status.name
+                is User -> target.status.name
                 else -> null
             },
             reportCountOnTarget = counts[report.targetType to report.targetId] ?: 0L,

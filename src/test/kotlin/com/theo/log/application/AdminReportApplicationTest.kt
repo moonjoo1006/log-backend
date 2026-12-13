@@ -11,6 +11,8 @@ import com.theo.log.domain.jpa.entity.Review
 import com.theo.log.domain.jpa.service.ReportService
 import com.theo.log.domain.jpa.service.ReviewCommentService
 import com.theo.log.domain.jpa.service.ReviewService
+import com.theo.log.domain.jpa.service.UserService
+import org.mockito.Mockito.verifyNoInteractions
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
@@ -23,8 +25,9 @@ class AdminReportApplicationTest {
     private val reportService = mock(ReportService::class.java)
     private val reviewService = mock(ReviewService::class.java)
     private val reviewCommentService = mock(ReviewCommentService::class.java)
+    private val userService = mock(UserService::class.java)
     private val adminReportApplication =
-        AdminReportApplication(reportService, reviewService, reviewCommentService)
+        AdminReportApplication(reportService, reviewService, reviewCommentService, userService)
 
     private fun report(targetType: ReportTargetType, targetId: Long) = Report(
         reporterId = 1L,
@@ -101,6 +104,27 @@ class AdminReportApplicationTest {
 
         verify(review).changeStatus(ReviewStatus.PUBLISHED)
         assertEquals(ReportStatus.REJECTED, target.status)
+    }
+
+    @Test
+    fun `회원 신고를 승인하면 기록만 남고 회원에게는 아무 조치도 하지 않는다`() {
+        val target = report(ReportTargetType.USER, 30L)
+        given(reportService.getById(1L)).willReturn(target)
+
+        adminReportApplication.accept(1L, "부적절한 닉네임")
+
+        assertEquals(ReportStatus.ACCEPTED, target.status)
+        assertEquals("부적절한 닉네임", target.processMemo)
+        verifyNoInteractions(userService, reviewService, reviewCommentService)
+    }
+
+    @Test
+    fun `회원 신고는 복구 대상이 아니다`() {
+        given(reportService.getById(1L)).willReturn(report(ReportTargetType.USER, 30L))
+
+        val e = assertFailsWith<BusinessException> { adminReportApplication.restore(1L, null) }
+
+        assertEquals(ErrorCode.RESTORE_NOT_ALLOWED, e.errorCode)
     }
 
     @Test

@@ -4,12 +4,14 @@ import com.theo.log.controller.request.ReportCreateRequest
 import com.theo.log.controller.response.ReportCreateResponse
 import com.theo.log.domain.common.ReportReason
 import com.theo.log.domain.common.ReportTargetType
+import com.theo.log.domain.common.UserStatus
 import com.theo.log.domain.exception.BusinessException
 import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.Report
 import com.theo.log.domain.jpa.service.ReportService
 import com.theo.log.domain.jpa.service.ReviewCommentService
 import com.theo.log.domain.jpa.service.ReviewService
+import com.theo.log.domain.jpa.service.UserService
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 
@@ -18,6 +20,7 @@ class ReportApplication(
     val reportService: ReportService,
     val reviewService: ReviewService,
     val reviewCommentService: ReviewCommentService,
+    val userService: UserService,
 ) {
 
     fun reportReview(reviewId: Long, reporterId: Long, request: ReportCreateRequest): ReportCreateResponse {
@@ -35,6 +38,22 @@ class ReportApplication(
             reporterId, ReportTargetType.COMMENT, commentId, comment.user.id, request.reason,
             snapshot = comment.content,
         )
+    }
+
+    /**
+     * 회원 신고는 기록만 남긴다(제재 없음). 운영자가 어드민에서 보고 판단한다.
+     * 탈퇴하면 닉네임·프로필이 마스킹되므로 접수 시점의 값을 스냅샷으로 남긴다.
+     */
+    fun reportUser(userId: Long, reporterId: Long, request: ReportCreateRequest): ReportCreateResponse {
+        val user = userService.getById(userId)
+        if (user.status == UserStatus.WITHDRAW) {
+            throw BusinessException(ErrorCode.ALREADY_WITHDRAWN)
+        }
+        val snapshot = listOfNotNull(
+            "닉네임: ${user.nickname}",
+            user.profileImageUrl?.let { "프로필 이미지: $it" },
+        ).joinToString("\n")
+        return create(reporterId, ReportTargetType.USER, userId, user.id, request.reason, snapshot)
     }
 
     /**

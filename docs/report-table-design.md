@@ -296,6 +296,21 @@ class ReportService(val reportRepository: ReportRepository) {
   정책 위반이 아닌 건은 운영자가 판단할 근거가 없다), 삭제보다 숨김이 되돌릴 수 있고
   "비판 댓글만 골라 가리는" 패턴을 운영자가 볼 수 있다.
 
+### 해결됨 — 회원 신고(2026-12-03)
+
+- **대상 추가** ✅ `ReportTargetType.USER("회원")`. 같은 `report` 테이블을 쓴다(§2-1 설계 그대로, DDL 변경 없음).
+  `target_id` = `target_owner_id` = 신고당한 `users.id`.
+- **엔드포인트** ✅ `POST /users/{userId}/reports`. `ReportController`의 클래스 레벨 `@RequestMapping("/reviews")`를
+  걷어내고 메서드마다 전체 경로를 적었다(기존 리뷰·댓글 경로는 그대로).
+- **승인 = 기록만** ✅ 제재 없음. 승인해도 회원 상태는 바꾸지 않고 신고 행만 `ACCEPTED`가 된다.
+  운영자가 어드민에서 누적 신고를 보고 제재를 판단한다. 복구(`restore`)는 되돌릴 조치가 없으므로 `RESTORE_NOT_ALLOWED`.
+- **스냅샷** ✅ 접수 시점의 `닉네임`·`프로필 이미지 URL`을 `target_snapshot`에 남긴다.
+  회원은 닉네임을 바꿀 수 있고, 탈퇴하면 `User.withdraw()`가 마스킹해 버리기 때문이다.
+- **탈퇴 회원 신고 차단** ✅ `ALREADY_WITHDRAWN`(409). 이미 마스킹돼 판단 근거가 없다.
+- **자기 신고** ✅ 기존 `SELF_REPORT_NOT_ALLOWED` 재사용. 메시지를 "본인 또는 본인이 작성한 글은…"으로 넓혔다.
+- **신고 사유** — 기존 `ReportReason` 그대로. 회원 전용 사유(부적절한 닉네임·프로필, 사칭 등)는 기획 확정 후 추가.
+- **재신고** — 기존 UNIQUE 그대로라 같은 회원은 1인 1회만 신고할 수 있다.
+
 ### 미해결 (다음 단계)
 
 1. **정책성 규칙** — 신고 누적 N건 시 자동 숨김 등.
