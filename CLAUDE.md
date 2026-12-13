@@ -25,3 +25,6 @@ Spring Boot 4.0.4 Kotlin application. Java 21 required.
 
 **Guide**
 - 코드 작성시 ./docs/backend-convention.md 파일을 참조해서 작성해줘.
+
+**Common Rules**
+- @../.claude/rules/karpathy-guidelines.md
