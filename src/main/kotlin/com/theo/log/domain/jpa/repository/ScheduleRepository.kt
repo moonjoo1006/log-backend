@@ -32,6 +32,21 @@ interface ScheduleRepository : JpaRepository<Schedule, Long> {
      */
     fun findByContentId(contentId: Long): Schedule?
 
+    /** 베스트 리뷰가 선정된 콘텐츠의 스케줄을 노출 종료일 최신순으로. 베스트 공지 팝업은 첫 건만 쓴다. */
+    @Query(
+        """
+        SELECT s FROM Schedule s JOIN FETCH s.content
+        WHERE EXISTS (
+            SELECT 1 FROM Review r
+            WHERE r.content.id = s.content.id
+              AND r.best = true
+              AND r.status = com.theo.log.domain.common.ReviewStatus.PUBLISHED
+        )
+        ORDER BY s.endedAt DESC
+        """
+    )
+    fun findWithBestReview(pageable: Pageable): List<Schedule>
+
     /** 어드민 달력용. 주어진 기간과 하루라도 겹치는 스케줄을 시작일 순으로. 달력은 중단(OFF) 건도 보여주므로 status 로 거르지 않는다. */
     @Query(
         """

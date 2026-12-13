@@ -8,6 +8,7 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
 
 @Service
 class ReviewService(val reviewRepository: ReviewRepository) {
@@ -80,6 +81,25 @@ class ReviewService(val reviewRepository: ReviewRepository) {
     @Transactional
     fun delete(review: Review) {
         reviewRepository.delete(review)
+    }
+
+    /** 베스트 후보별 기간 내 좋아요 수. 기간 내 좋아요가 없는 리뷰는 키가 없다. */
+    @Transactional(readOnly = true)
+    fun countLikesInPeriod(contentId: Long, startedAt: LocalDateTime, endedAt: LocalDateTime): Map<Long, Long> {
+        return reviewRepository.countLikesInPeriodByContentId(contentId, startedAt, endedAt)
+            .associate { it[0] as Long to it[1] as Long }
+    }
+
+    /** 그 콘텐츠의 기존 베스트를 모두 해제하고 주어진 리뷰들을 베스트로 표시한다. */
+    @Transactional
+    fun replaceBest(contentId: Long, reviewIds: List<Long>) {
+        reviewRepository.findByContent_IdAndBestTrue(contentId).forEach { it.changeBest(false) }
+        findAllByIds(reviewIds).forEach { it.changeBest(true) }
+    }
+
+    @Transactional(readOnly = true)
+    fun findVisibleBestByContent(contentId: Long): List<Review> {
+        return reviewRepository.findVisibleBestByContentId(contentId)
     }
 
     @Transactional(readOnly = true)

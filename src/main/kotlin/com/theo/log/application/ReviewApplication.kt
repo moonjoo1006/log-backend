@@ -1,6 +1,8 @@
 package com.theo.log.application
 
 import com.theo.log.controller.request.ReviewCreateRequest
+import com.theo.log.controller.response.BestReviewSelectResponse
+import com.theo.log.controller.response.LatestBestReviewResponse
 import com.theo.log.controller.response.DraftReviewResponse
 import com.theo.log.controller.response.MyReviewResponse
 import com.theo.log.controller.response.ReviewDetailResponse
@@ -31,8 +33,10 @@ import com.theo.log.domain.jpa.service.ReviewService
 import com.theo.log.domain.jpa.service.ScheduleService
 import com.theo.log.domain.jpa.service.UserService
 import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
 
 @Service
 class ReviewApplication(
@@ -155,7 +159,53 @@ class ReviewApplication(
 
     fun getReviews(userId: Long?, contentId: Long, page: Int, size: Int): Page<ReviewListItemResponse> {
         val reviewPage = reviewService.findByContent(contentId, page, size)
-        val reviewIds = reviewPage.content.map { it.id }
+        return PageImpl(toListItems(userId, reviewPage.content), reviewPage.pageable, reviewPage.totalElements)
+    }
+
+    /** 콘텐츠의 베스트 리뷰. 동점 선정이면 여러 개, 아직 선정 전이면 빈 목록. */
+    @Transactional(readOnly = true)
+    fun getBestReviews(userId: Long?, contentId: Long): List<ReviewListItemResponse> {
+        return toListItems(userId, reviewService.findVisibleBestByContent(contentId))
+    }
+
+    /** 전체 공지 팝업용. 가장 최근에 끝난 회차의 베스트 리뷰. 보여줄 베스트가 없으면 null. */
+    @Transactional(readOnly = true)
+    fun getLatestBestReviews(userId: Long?): LatestBestReviewResponse? {
+        val content = scheduleService.findLatestWithBestReview()?.content ?: return null
+        val reviews = getBestReviews(userId, content.id)
+        if (reviews.isEmpty()) return null
+
+        return LatestBestReviewResponse(
+            contentId = content.id,
+            title = content.title,
+            author = content.author,
+            coverImageUrl = content.coverImageUrl,
+            reviews = reviews,
+        )
+    }
+
+    /**
+     * 노출 기간이 끝난 콘텐츠의 베스트 리뷰를 (재)선정한다. 기간 안에 작성된 리뷰 중 기간 안에 받은 좋아요가 가장 많은 리뷰이며,
+     * 동점이면 모두 베스트다. 누를 때마다 기존 베스트를 지우고 다시 계산한다.
+     */
+    @Transactional
+    fun selectBestReviews(contentId: Long): BestReviewSelectResponse {
+        val schedule = scheduleService.findByContentId(contentId)
+            ?: throw BusinessException(ErrorCode.SCHEDULE_NOT_FOUND)
+        if (!schedule.endedAt.isBefore(LocalDateTime.now())) {
+            throw BusinessException(ErrorCode.SCHEDULE_NOT_ENDED)
+        }
+
+        val likeCountByReviewId = reviewService.countLikesInPeriod(contentId, schedule.startedAt, schedule.endedAt)
+        val maxLikeCount = likeCountByReviewId.values.maxOrNull() ?: 0L
+        val bestReviewIds = likeCountByReviewId.filterValues { it == maxLikeCount }.keys.sorted()
+
+        reviewService.replaceBest(contentId, bestReviewIds)
+        return BestReviewSelectResponse(reviewIds = bestReviewIds, likeCount = maxLikeCount)
+    }
+
+    private fun toListItems(userId: Long?, reviews: List<Review>): List<ReviewListItemResponse> {
+        val reviewIds = reviews.map { it.id }
 
         val quotesByReviewId = reviewQuoteService.findByReviewIds(reviewIds).groupBy { it.reviewId }
         val questionsByReviewId = reviewQuestionService.findByReviewIds(reviewIds).groupBy { it.reviewId }
@@ -164,7 +214,7 @@ class ReviewApplication(
         val commentCountByReviewId = reviewCommentService.countByReviews(reviewIds)
         val likedReviewIds = userId?.let { reviewLikeService.findLikedReviewIds(it, reviewIds) } ?: emptySet()
 
-        return reviewPage.map { review ->
+        return reviews.map { review ->
             val quotes = (quotesByReviewId[review.id] ?: emptyList())
                 .sortedBy { it.id }
                 .map { ReviewQuoteItemResponse(id = it.id, quote = it.quote, reason = it.reason) }
@@ -189,6 +239,8 @@ class ReviewApplication(
                 shortComment = review.shortComment,
                 rating = review.rating,
                 isLiked = review.id in likedReviewIds,
+                isBest = review.best,
+                isMine = userId != null && review.user.id == userId,
                 likeCount = likeCountByReviewId[review.id] ?: 0L,
                 commentCount = commentCountByReviewId[review.id] ?: 0L,
                 quotes = quotes,

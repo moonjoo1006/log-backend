@@ -10,6 +10,7 @@ enum class ErrorCode(val status: HttpStatus, val message: String) {
     INVALID_SCHEDULE_PERIOD(HttpStatus.BAD_REQUEST, "종료일은 시작일보다 뒤여야 합니다."),
     SCHEDULE_OVERLAPPED(HttpStatus.CONFLICT, "해당 기간에 이미 등록된 도서가 있습니다."),
     SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "노출 기간이 지정되지 않은 콘텐츠입니다."),
+    SCHEDULE_NOT_ENDED(HttpStatus.BAD_REQUEST, "노출 기간이 끝난 콘텐츠만 베스트 리뷰를 선정할 수 있습니다."),
     REQUIRED_TERMS_NOT_AGREED(HttpStatus.BAD_REQUEST, "필수 약관에 동의해야 합니다."),
     INVALID_TERMS_PERIOD(HttpStatus.BAD_REQUEST, "약관 종료일은 시작일보다 뒤여야 합니다."),
     REVIEW_ACCESS_DENIED(HttpStatus.FORBIDDEN, "본인의 리뷰만 삭제할 수 있습니다."),

@@ -8,6 +8,7 @@ import com.theo.log.controller.response.ContentLikesResponse
 import com.theo.log.controller.response.ContentListItemResponse
 import com.theo.log.controller.response.ContentReviewStatusResponse
 import com.theo.log.controller.response.ContentStatsResponse
+import com.theo.log.controller.response.LatestBestReviewResponse
 import com.theo.log.controller.response.ReviewListItemResponse
 import com.theo.log.domain.common.CategoryType
 import io.swagger.v3.oas.annotations.Operation
@@ -16,6 +17,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.data.domain.Page
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -129,5 +131,40 @@ class ContentController(
         @Parameter(description = "유저 ID (없으면 isLiked=false)") @RequestHeader(value = "X-User-Id", required = false) userId: Long?,
     ): Page<ReviewListItemResponse> {
         return reviewApplication.getReviews(userId, contentId, page, size)
+    }
+
+    @Operation(
+        summary = "콘텐츠 베스트 리뷰 조회",
+        description = "노출 기간이 끝난 뒤 어드민이 선정한 베스트 리뷰를 반환한다. 동점이면 여러 개이고, 선정 전이면 빈 목록이다. " +
+            "리뷰 목록(GET /contents/{contentId}/reviews)과 같은 형식이며 그 목록에도 isBest 로 표시된다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "조회 성공"),
+    )
+    @GetMapping("/{contentId}/reviews/best")
+    fun getBestReviews(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+        @Parameter(description = "유저 ID (없으면 isLiked=false)") @RequestHeader(value = "X-User-Id", required = false) userId: Long?,
+    ): List<ReviewListItemResponse> {
+        return reviewApplication.getBestReviews(userId, contentId)
+    }
+
+    @Operation(
+        summary = "최신 베스트 리뷰 공지 조회 (팝업)",
+        description = "베스트 리뷰가 선정된 콘텐츠 중 노출 기간이 가장 최근에 끝난 회차의 베스트 리뷰를 반환한다. 없으면 204. " +
+            "한 번만 띄우는 처리는 프론트가 한다: 마지막으로 본 contentId 를 저장해 두고, 응답의 contentId 가 다를 때만 팝업을 띄운다. " +
+            "각 리뷰의 isMine 으로 내가 쓴 리뷰인지 구분한다(X-User-Id 가 없으면 모두 false).",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "조회 성공"),
+        ApiResponse(responseCode = "204", description = "보여줄 베스트 리뷰 없음"),
+    )
+    @GetMapping("/best-reviews/latest")
+    fun getLatestBestReviews(
+        @Parameter(description = "유저 ID (없으면 isLiked·isMine=false)") @RequestHeader(value = "X-User-Id", required = false) userId: Long?,
+    ): ResponseEntity<LatestBestReviewResponse> {
+        val response = reviewApplication.getLatestBestReviews(userId)
+        return if (response != null) ResponseEntity.ok(response)
+        else ResponseEntity.noContent().build()
     }
 }

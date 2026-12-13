@@ -27,6 +27,12 @@ class ScheduleService(val scheduleRepository: ScheduleRepository) {
         return scheduleRepository.findByContentId(contentId)
     }
 
+    /** 베스트 리뷰가 선정된 콘텐츠 중 노출 기간이 가장 최근에 끝난 것의 스케줄. */
+    @Transactional(readOnly = true)
+    fun findLatestWithBestReview(): Schedule? {
+        return scheduleRepository.findWithBestReview(PageRequest.of(0, 1)).firstOrNull()
+    }
+
     /** excludeScheduleId 는 수정·재개할 때 자기 자신을 겹침 대상에서 빼기 위한 것. */
     @Transactional(readOnly = true)
     fun existsOverlapped(

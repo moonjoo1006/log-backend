@@ -1,6 +1,7 @@
 package com.theo.log.controller.admin
 
 import com.theo.log.application.ContentApplication
+import com.theo.log.application.ReviewApplication
 import com.theo.log.controller.request.ContentCreateRequest
 import com.theo.log.controller.request.ContentQuestionsUpdateRequest
 import com.theo.log.controller.request.ContentTagsUpdateRequest
@@ -8,6 +9,7 @@ import com.theo.log.controller.request.PurchaseUrlUpdateRequest
 import com.theo.log.controller.request.ScheduleStatusUpdateRequest
 import com.theo.log.controller.request.ScheduleUpdateRequest
 import com.theo.log.controller.response.AdminContentDetailResponse
+import com.theo.log.controller.response.BestReviewSelectResponse
 import com.theo.log.controller.response.AdminContentListItemResponse
 import com.theo.log.controller.response.ContentCreateResponse
 import com.theo.log.controller.response.ContentQuestionResponse
@@ -39,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/admin/contents")
 class AdminContentController(
     val contentApplication: ContentApplication,
+    val reviewApplication: ReviewApplication,
 ) {
 
     @Operation(
@@ -145,6 +148,24 @@ class AdminContentController(
         @Valid @RequestBody request: ScheduleStatusUpdateRequest,
     ): ScheduleResponse {
         return contentApplication.updateScheduleStatus(contentId, request)
+    }
+
+    @Operation(
+        summary = "베스트 리뷰 선정",
+        description = "노출 기간 안에 작성된 리뷰 중 기간 안에 받은 좋아요가 가장 많은 리뷰를 베스트로 선정한다. " +
+            "동점이면 모두 선정하고, 기간 내 좋아요가 하나도 없으면 아무것도 선정하지 않는다(reviewIds 빈 목록). " +
+            "다시 호출하면 기존 베스트를 지우고 다시 계산한다. 미처리 신고가 달린 리뷰는 후보에서 빠진다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "선정 성공"),
+        ApiResponse(responseCode = "400", description = "노출 기간이 아직 끝나지 않음"),
+        ApiResponse(responseCode = "404", description = "노출 기간이 지정되지 않은 콘텐츠"),
+    )
+    @PostMapping("/{contentId}/best-review")
+    fun selectBestReviews(
+        @Parameter(description = "콘텐츠 ID") @PathVariable contentId: Long,
+    ): BestReviewSelectResponse {
+        return reviewApplication.selectBestReviews(contentId)
     }
 
     @Operation(

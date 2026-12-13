@@ -4,7 +4,10 @@ import com.theo.log.domain.common.CategoryType
 import com.theo.log.domain.common.ReportStatus
 import com.theo.log.domain.common.ReportTargetType
 import com.theo.log.domain.jpa.entity.Content
+import com.theo.log.domain.exception.BusinessException
+import com.theo.log.domain.exception.ErrorCode
 import com.theo.log.domain.jpa.entity.Review
+import com.theo.log.domain.jpa.entity.Schedule
 import com.theo.log.domain.jpa.entity.User
 import com.theo.log.domain.jpa.entity.ContentQuestion
 import com.theo.log.domain.jpa.service.ContentQuestionService
@@ -25,7 +28,10 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReviewApplicationTest {
@@ -35,13 +41,14 @@ class ReviewApplicationTest {
     private val reportService = mock(ReportService::class.java)
     private val contentService = mock(ContentService::class.java)
     private val contentQuestionService = mock(ContentQuestionService::class.java)
+    private val scheduleService = mock(ScheduleService::class.java)
     private val reviewApplication = ReviewApplication(
         reviewService = reviewService,
         reviewQuoteService = mock(ReviewQuoteService::class.java),
         reviewQuestionService = mock(ReviewQuestionService::class.java),
         contentQuestionService = contentQuestionService,
         reviewAnswerService = mock(ReviewAnswerService::class.java),
-        scheduleService = mock(ScheduleService::class.java),
+        scheduleService = scheduleService,
         reviewLikeService = mock(ReviewLikeService::class.java),
         reviewCommentService = reviewCommentService,
         userService = mock(UserService::class.java),
@@ -145,5 +152,106 @@ class ReviewApplicationTest {
 
         assertEquals(listOf("인상 깊은 장면은?", "누구에게 추천하나요?"), page.recommendedQuestions.map { it.question })
         assertEquals(null, page.draftData)
+    }
+
+    private val periodStart: LocalDateTime = LocalDateTime.of(2026, 11, 1, 0, 0)
+    private val periodEnd: LocalDateTime = LocalDateTime.of(2026, 11, 30, 23, 59, 59)
+
+    private fun givenSchedule(contentId: Long, endedAt: LocalDateTime = periodEnd) {
+        val schedule = Schedule(
+            content = Content(categoryType = CategoryType.BOOK, title = "사피엔스"),
+            startedAt = periodStart,
+            endedAt = endedAt,
+        )
+        given(scheduleService.findByContentId(contentId)).willReturn(schedule)
+    }
+
+    @Test
+    fun `베스트 리뷰는 기간 내 좋아요가 가장 많은 리뷰이고 동점이면 모두 선정한다`() {
+        givenSchedule(3L)
+        given(reviewService.countLikesInPeriod(3L, periodStart, periodEnd))
+            .willReturn(mapOf(12L to 1L, 11L to 3L, 10L to 3L))
+
+        val result = reviewApplication.selectBestReviews(3L)
+
+        assertEquals(listOf(10L, 11L), result.reviewIds)
+        assertEquals(3L, result.likeCount)
+        verify(reviewService).replaceBest(3L, listOf(10L, 11L))
+    }
+
+    @Test
+    fun `기간 내 좋아요가 하나도 없으면 기존 베스트만 지우고 아무것도 선정하지 않는다`() {
+        givenSchedule(3L)
+        given(reviewService.countLikesInPeriod(3L, periodStart, periodEnd)).willReturn(emptyMap())
+
+        val result = reviewApplication.selectBestReviews(3L)
+
+        assertEquals(emptyList(), result.reviewIds)
+        assertEquals(0L, result.likeCount)
+        verify(reviewService).replaceBest(3L, emptyList())
+    }
+
+    @Test
+    fun `노출 기간이 끝나지 않았으면 베스트 리뷰를 선정할 수 없다`() {
+        givenSchedule(3L, endedAt = LocalDateTime.now().plusDays(1))
+
+        val e = assertFailsWith<BusinessException> { reviewApplication.selectBestReviews(3L) }
+
+        assertEquals(ErrorCode.SCHEDULE_NOT_ENDED, e.errorCode)
+        verify(reviewService, never()).replaceBest(3L, emptyList())
+    }
+
+    @Test
+    fun `베스트 공지는 리뷰마다 내가 쓴 리뷰인지 isMine 으로 알려준다`() {
+        val content = mock(Content::class.java)
+        given(content.id).willReturn(3L)
+        given(content.title).willReturn("사피엔스")
+        val schedule = mock(Schedule::class.java)
+        given(schedule.content).willReturn(content)
+        given(scheduleService.findLatestWithBestReview()).willReturn(schedule)
+        val reviews = listOf(bestReview(id = 10L, authorId = 1L), bestReview(id = 11L, authorId = 2L))
+        given(reviewService.findVisibleBestByContent(3L)).willReturn(reviews)
+
+        val result = assertNotNull(reviewApplication.getLatestBestReviews(userId = 1L))
+
+        assertEquals(3L, result.contentId)
+        assertTrue(result.reviews.first { it.reviewId == 10L }.isMine)
+        assertFalse(result.reviews.first { it.reviewId == 11L }.isMine)
+    }
+
+    @Test
+    fun `베스트가 선정된 회차가 없으면 공지도 없다`() {
+        assertNull(reviewApplication.getLatestBestReviews(userId = 1L))
+    }
+
+    @Test
+    fun `최신 회차의 베스트가 모두 가려졌으면 공지를 띄우지 않는다`() {
+        val content = mock(Content::class.java)
+        given(content.id).willReturn(3L)
+        val schedule = mock(Schedule::class.java)
+        given(schedule.content).willReturn(content)
+        given(scheduleService.findLatestWithBestReview()).willReturn(schedule)
+        given(reviewService.findVisibleBestByContent(3L)).willReturn(emptyList())
+
+        assertNull(reviewApplication.getLatestBestReviews(userId = 1L))
+    }
+
+    private fun bestReview(id: Long, authorId: Long): Review {
+        val author = mock(User::class.java)
+        given(author.id).willReturn(authorId)
+        given(author.nickname).willReturn("작성자$authorId")
+        val review = mock(Review::class.java)
+        given(review.id).willReturn(id)
+        given(review.user).willReturn(author)
+        given(review.best).willReturn(true)
+        given(review.createdAt).willReturn(LocalDateTime.now())
+        return review
+    }
+
+    @Test
+    fun `노출 기간이 없는 콘텐츠는 베스트 리뷰를 선정할 수 없다`() {
+        val e = assertFailsWith<BusinessException> { reviewApplication.selectBestReviews(3L) }
+
+        assertEquals(ErrorCode.SCHEDULE_NOT_FOUND, e.errorCode)
     }
 }

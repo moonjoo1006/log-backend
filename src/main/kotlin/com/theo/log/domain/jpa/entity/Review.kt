@@ -37,6 +37,10 @@ class Review(
     @Column(nullable = false, length = 16)
     var status: ReviewStatus = ReviewStatus.DRAFT,
 
+    // 어드민이 기간 종료 후 선정한 베스트 리뷰. 기간 내 최다 좋아요가 동점이면 여러 개일 수 있다.
+    @Column(name = "is_best", nullable = false)
+    var best: Boolean = false,
+
 ) : BaseTimeEntity() {
 
     @Id
@@ -46,6 +50,10 @@ class Review(
     /** 조회 쿼리가 PUBLISHED만 통과시키므로 상태를 바꾸면 앱에서 보이지 않는다. */
     fun changeStatus(status: ReviewStatus) {
         this.status = status
+    }
+
+    fun changeBest(best: Boolean) {
+        this.best = best
     }
 
     fun update(

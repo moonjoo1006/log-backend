@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS review
     rating        TINYINT,
     visible       TINYINT(1)  NOT NULL DEFAULT 1,
     status        VARCHAR(16) NOT NULL DEFAULT 'PUBLISHED',
+    is_best       TINYINT(1)  NOT NULL DEFAULT 0,
     created_at    DATETIME(6) NOT NULL,
     updated_at    DATETIME(6) NOT NULL,
     PRIMARY KEY (id),

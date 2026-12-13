@@ -11,6 +11,9 @@ data class ReviewListItemResponse(
     val shortComment: String?,
     val rating: Byte?,
     val isLiked: Boolean,
+    val isBest: Boolean,
+    // 요청한 유저(X-User-Id)가 쓴 리뷰인지. 헤더가 없으면 false.
+    val isMine: Boolean,
     val likeCount: Long,
     val commentCount: Long,
     val quotes: List<ReviewQuoteItemResponse>,

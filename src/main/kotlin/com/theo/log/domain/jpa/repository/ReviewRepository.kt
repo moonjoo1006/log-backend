@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 
 /**
  * 미처리(PENDING) 신고가 달린 리뷰를 제외하는 조건. 승인된 신고는 대상이 BLOCKED가 되어
@@ -44,6 +45,38 @@ interface ReviewRepository : JpaRepository<Review, Long> {
         @Param("contentId") contentId: Long,
         @Param("status") status: ReviewStatus,
     ): Double?
+
+    /**
+     * 베스트 리뷰 후보의 [reviewId, 기간 내 좋아요 수] 목록. 리뷰 작성 시각과 좋아요 시각이 모두 기간 안인 것만 센다.
+     * 기간 내 좋아요가 0인 리뷰는 결과에 없다.
+     */
+    @Query(
+        "SELECT r.id, COUNT(l) FROM Review r, ReviewLike l" +
+            " WHERE l.reviewId = r.id AND r.content.id = :contentId AND r.status = :status" +
+            " AND r.createdAt BETWEEN :startedAt AND :endedAt" +
+            " AND l.createdAt BETWEEN :startedAt AND :endedAt" +
+            EXCLUDE_PENDING_REPORTED +
+            " GROUP BY r.id"
+    )
+    fun countLikesInPeriodByContentId(
+        @Param("contentId") contentId: Long,
+        @Param("startedAt") startedAt: LocalDateTime,
+        @Param("endedAt") endedAt: LocalDateTime,
+        @Param("status") status: ReviewStatus = ReviewStatus.PUBLISHED,
+    ): List<Array<Any>>
+
+    /** 베스트 재선정용. 상태와 무관하게 그 콘텐츠에서 베스트로 표시된 리뷰 전부. */
+    fun findByContent_IdAndBestTrue(contentId: Long): List<Review>
+
+    /** 사용자 화면용 베스트 리뷰. 일반 목록과 같이 신고된 리뷰는 뺀다. */
+    @Query(
+        "SELECT r FROM Review r JOIN FETCH r.user WHERE r.content.id = :contentId AND r.status = :status AND r.best = true" +
+            EXCLUDE_PENDING_REPORTED + " ORDER BY r.id"
+    )
+    fun findVisibleBestByContentId(
+        @Param("contentId") contentId: Long,
+        @Param("status") status: ReviewStatus = ReviewStatus.PUBLISHED,
+    ): List<Review>
 
     /** 탈퇴 정리용. 상태와 무관하게 그 유저의 리뷰 전부. */
     fun findByUser_Id(userId: Long): List<Review>
